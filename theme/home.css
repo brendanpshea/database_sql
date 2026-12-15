@@ -132,6 +132,13 @@ main.content > * { max-width: none; }
 .mode-slides { background: var(--indigo); color: var(--parchment); border-color: var(--indigo); }
 .mode-slides h3 { color: var(--gold); }
 .mode-reading { background: var(--paper); }
+/* The practice console's card: what it is on the left, its labs on the right. */
+.console-card { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem 2rem; }
+.home .console-card code { color: var(--cyan); background: transparent; padding: 0; }
+.console-card a:not(.btn-hero) { color: var(--cyan); }
+.console-labs-title { margin: 0 0 0.4rem; color: var(--gold); font-weight: 700; }
+.console-card .keys li::before { content: "▸ "; color: var(--gold); }
+@media (max-width: 700px) { .console-card { grid-template-columns: 1fr; } }
 .mode-reading h3 { color: var(--teal); }
 .keys { list-style: none; padding: 0; margin: 0; font-size: 0.92rem; }
 .keys li { margin: 0.3rem 0; }

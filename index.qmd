@@ -68,6 +68,31 @@ format:
 ```{=html}
 </section>
 
+<section class="home-section" id="console">
+  <h2>Practice console</h2>
+  <p class="section-lede">Most of the work of running a database is done in an admin console,
+  not by typing SQL. This one is for practice: a console for a small record shop that runs in
+  your browser, with nothing to install and nothing you can break.</p>
+  <div class="mode mode-slides console-card">
+    <div>
+      <h3>Half Moon Records: database console</h3>
+      <p>Decide who may do what, and see the SQL behind every click. Run a query as someone
+      else and watch the database refuse it. Start an event (a slow query, a password-guessing
+      attack, an <code>UPDATE</code> with no <code>WHERE</code>), move the clock forward, and
+      find it in the charts and logs. Each section says whether it is real or simulated.</p>
+      <a class="btn-hero btn-hero-primary" href="console/index.html">Open the console</a>
+    </div>
+    <div>
+      <p class="console-labs-title">Labs</p>
+      <ul class="keys">
+        <li><a href="console/index.html?lab=intern-access">The intern has too much access</a></li>
+        <li><a href="console/index.html?lab=accountant">Read-only access for the accountant</a></li>
+        <li><a href="console/index.html?lab=four-days">Four days at the shop</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <section class="home-section about" id="about">
   <div class="about-grid">
     <div>

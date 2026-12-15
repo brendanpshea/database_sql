@@ -51,7 +51,7 @@ SELECT title, release_year FROM movies;
 Add a second block, ```` ```{.sql .solution} ````, to give the runner a Check button that
 compares the student's result with the solution's.
 
-## The practice console (a demo, not yet used by a lecture)
+## The practice console (linked from the home page; not yet used by a lecture)
 
 Units 3 to 5 are about work that is mostly done by clicking in an admin console. `console/`
 is a small one for the record store, built for those lectures:
