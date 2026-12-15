@@ -172,6 +172,7 @@
     const name = box.dataset.db, root = box.dataset.root || "";
     const start = (box.querySelector(".sql-start") || {}).textContent || "";
     const solution = (box.querySelector(".sql-solution") || {}).textContent || "";
+    box.sqlSolution = solution;            // for tools/check_lecture.js
     const ordered = box.dataset.ordered === "true";
     box.textContent = "";
 
