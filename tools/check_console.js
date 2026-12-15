@@ -50,10 +50,50 @@ server.listen(0, async () => {
   await roles.locator(".con-matrix").waitFor({ timeout: 60000 });
   expect(await tasks() === 0, "free play has no tasks");
   expect(await roles.locator('[data-key^="grant:"]:checked').count() === 0, "in free play the first person shown (alex) has nothing granted");
-  expect(await page.locator("[data-section]").count() === 2, "free play shows both sections");
-  await page.locator('[data-section="monitoring"]').click();
-  expect(await page.locator(".con-diagnose").count() === 0, "free play monitoring names its days and asks no question");
-  expect((await page.locator(".con-monitor select option").first().innerText()) === "An ordinary day", "the days are named");
+  expect(await page.locator("[data-section]").count() === 4, "free play shows all four sections");
+
+  // The clock and events. In free play alex has no privileges, so the real event is refused.
+  const clock = () => page.locator(".con-stage > .con-clock .con-clock-time").innerText();
+  const firing = () => page.locator(".con-monitor .con-firing").count();
+  const section = (key) => page.locator(`[data-section="${key}"]`).click();
+  expect(await clock() === "12:00", "the day starts at 12:00");
+  await section("monitoring");
+  expect(await page.locator(".con-diagnose").count() === 0, "free play monitoring asks no question");
+  expect(await firing() === 0, "nothing is firing at noon");
+  await section("simulate");
+  await page.locator('[data-event="slow"]').click();
+  await page.locator(".con-stage > .con-clock button", { hasText: "+1 hour" }).click();
+  expect(await clock() === "13:00", "+1 hour moves the clock to 13:00");
+  await section("monitoring");
+  expect(await firing() === 2, "an hour after the slow query starts, two alerts are firing");
+  expect(/statement: SELECT \* FROM sales/.test(await page.locator(".con-loglines").innerText()), "and the server log shows the statement");
+  await shot("live-slow");
+  await section("simulate");
+  await page.locator(".con-happened button", { hasText: "Stop it" }).click();
+  await page.locator(".con-stage > .con-clock button", { hasText: "+1 hour" }).click();
+  await section("monitoring");
+  expect(await firing() === 0 && await page.locator(".con-monitor .con-ended").count() === 2, "an hour after it is stopped, both alerts have ended");
+
+  await section("simulate");
+  await page.locator('[data-event="prices"]').click();
+  await page.locator(".con-happened", { hasText: "refused" }).waitFor();
+  await page.locator('[data-event="logins"]').click();
+  await shot("simulate");
+  await section("activity");
+  await page.locator(".con-activity-table").waitFor({ timeout: 60000 });
+  expect(/alex[\s\S]*UPDATE products SET price = 0.99;[\s\S]*refused: permission denied/.test(await page.locator(".con-activity-table").innerText()), "the activity log shows alex's UPDATE was refused");
+  // Give alex UPDATE on products, and the same event goes through.
+  await section("roles");
+  await roles.locator('[data-key="grant:products:UPDATE"]').check();
+  await section("simulate");
+  await page.locator('[data-event="prices"]').click();
+  await page.locator(".con-happened", { hasText: "82 rows affected" }).waitFor();
+  await section("activity");
+  const activity = await page.locator(".con-activity-table").innerText();
+  expect(/GRANT UPDATE ON products TO alex;/.test(activity) && /ok: 82 rows affected/.test(activity), "after a GRANT (also logged), the same event changes all 82 prices");
+  await shot("activity");
+  await page.locator(".con-stage > .con-clock button", { hasText: "Start the day again" }).click();
+  expect(await clock() === "12:00" && await page.locator(".con-happenedlist li").count() === 0, "'Start the day again' clears the day");
 
   console.log("console/index.html?lab=accountant");
   await open("?lab=accountant");
@@ -160,6 +200,12 @@ server.listen(0, async () => {
       return Reveal.getCurrentSlide().querySelectorAll(".db-console").length;
     });
     if (has) await page.waitForFunction(() => Array.from(Reveal.getCurrentSlide().querySelectorAll(".db-console")).every((b) => b.conReady), null, { timeout: 60000 });
+    const eventButton = page.locator(".reveal section.present [data-event]").first();
+    if (await eventButton.count()) {
+      await eventButton.click();
+      await page.locator(".reveal section.present .con-clock button", { hasText: "+1 hour" }).click();
+      expect(/password authentication failed/.test(await page.locator(".reveal section.present .con-loglines").innerText()), "on the slide, the event shows in the log after an hour");
+    }
     const tryButton = page.locator(".reveal section.present .con-try .con-primary");
     if (await tryButton.count()) { await tryButton.click(); await page.locator(".reveal section.present .con-ran-as").waitFor(); }
     const firstBox = page.locator('.reveal section.present [data-key^="grant:"]').first();

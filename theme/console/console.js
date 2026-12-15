@@ -14,16 +14,24 @@
 //   console/index.html                              the whole console: free play
 //   console/index.html?lab=intern-access            the whole console, with that lab
 //   ::: {.console panel="roles" role="alex" lab="intern-access"}       one panel on a slide
-//   ::: {.console panel="monitoring" scenario="disk" metrics="disk,cpu"}
+//   ::: {.console panel="monitoring" scenario="disk" metrics="disk,cpu"}        a fixed day
+//   ::: {.console panel="monitoring" live="true" events="logins" metrics="conns" log="true"}
+//                                              today, with the clock and a button to start the event
 //
 // Two kinds of panel, and each says which it is:
 //   roles       REAL. It runs on the same in-browser PostgreSQL as the SQL runner
 //               (theme/sql/runner.js, which must load first). A checkbox runs GRANT or
 //               REVOKE, "Run as" runs a query as that role, and every statement the
 //               console runs is shown, so a click always teaches the SQL behind it.
-//   monitoring  SIMULATED. A day of made-up measurements for one of four scenarios. The
-//               alert rules, the alerts they raise, and the forecast are computed from
-//               those numbers; nothing is measured.
+//   activity    REAL. Every statement run through the console, who ran it, what happened.
+//   monitoring  SIMULATED. A day of made-up measurements. The alert rules, the alerts
+//               they raise, and the forecast are computed from those numbers; nothing
+//               is measured.
+//   simulate    Start an EVENT (a slow query, a password-guessing attack, an UPDATE with
+//               no WHERE) and see it in the other panels. There is one clock for the page,
+//               and it moves only when someone moves it. A simulated event changes the
+//               made-up measurements from then on; a real event runs SQL on the database
+//               as one of the shop's roles.
 //
 // The logic with no browser in it (the SQL a click produces, the simulated
 // day, the alert rules) is plain functions, exported for tests/console.test.js.
@@ -71,7 +79,7 @@
     return role ? role.memberOf.filter((group) => has(state.effective, group, table, privilege)) : [];
   }
 
-  // === Monitoring: pure logic ==========================================================
+  // === Monitoring and events: pure logic ===============================================
 
   const POINTS = 288, MINUTES = 5;                   // one day, a reading every 5 minutes
   const METRICS = {
@@ -80,11 +88,38 @@
     disk:  { name: "Disk used", unit: "%", max: 100, threshold: 80 },
     qtime: { name: "Average query time", unit: " ms", max: null, threshold: 500 },
   };
+
+  // Things that can happen at the shop. A day is an ordinary day plus the events that
+  // have started, each from its own time: [{ key, at, until }] (readings, 0 to 287;
+  // until is null while it is still going on).
+  //   simulated  changes the made-up measurements and the server log (simulate, below)
+  //   real       runs `sql` on the database as the role `as`; whether it works depends
+  //              on what that role is allowed to do at that moment
+  const EVENTS = {
+    slow: { name: "A slow query starts running", kind: "simulated",
+      about: "A report that reads every row of sales, again and again.",
+      watch: "Monitoring: query time and CPU. Server log." },
+    leak: { name: "A program starts leaking connections", kind: "simulated",
+      about: "The shop's website opens a connection for each visitor and never closes it.",
+      watch: "Monitoring: open connections. Later, the server log." },
+    disk: { name: "A table starts growing without limit", kind: "simulated",
+      about: "A debugging switch was left on: every page view writes a row.",
+      watch: "Monitoring: disk used, and the forecast. Server log." },
+    logins: { name: "Someone tries hundreds of passwords", kind: "simulated", lasts: 8,
+      about: "For 40 minutes, a program outside the shop guesses passwords for maya's account.",
+      watch: "Server log. Monitoring: open connections (no alert fires)." },
+    prices: { name: "alex runs an UPDATE with no WHERE", kind: "real", as: "alex",
+      sql: "UPDATE products SET price = 0.99;",
+      about: "Meant to mark one record down. Whether it works depends on what alex is allowed to do.",
+      watch: "Activity log. Roles and privileges: run a query on products." },
+  };
+  // The fixed days: one event each, from a set time. Used by labs that ask "what is
+  // happening?" and by slides that show one situation.
   const SCENARIOS = {
-    normal: { name: "An ordinary day", cause: "nothing" },
-    slow:   { name: "A slow query", cause: "slow" },
-    leak:   { name: "Connections that never close", cause: "leak" },
-    disk:   { name: "The disk filling up", cause: "disk" },
+    normal: { name: "An ordinary day", cause: "nothing", events: [] },
+    slow:   { name: "A slow query", cause: "slow", events: [{ key: "slow", at: 170, until: null }] },
+    leak:   { name: "Connections that never close", cause: "leak", events: [{ key: "leak", at: 132, until: null }] },
+    disk:   { name: "The disk filling up", cause: "disk", events: [{ key: "disk", at: 108, until: null }] },
   };
   const CAUSES = [
     { key: "nothing", text: "Nothing is wrong. This is an ordinary day.",
@@ -114,48 +149,68 @@
     return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   }
 
-  // One simulated day: { cpu, conns, disk, qtime: [288 numbers], logs: [{ i, level, source, text }] }
-  function simulate(scenario) {
-    const rng = mulberry32({ normal: 11, slow: 22, leak: 33, disk: 44 }[scenario] || 1);
-    const noise = () => rng() - 0.5;
+  // "14:30" -> 174 (the reading at that time).
+  function timeIndex(label) {
+    const parts = String(label).split(":");
+    return clamp(Math.round((Number(parts[0]) * 60 + Number(parts[1] || 0)) / MINUTES), 0, POINTS - 1);
+  }
+
+  // One simulated day, all 288 readings, given the events that have started (or the name
+  // of a fixed day): { cpu, conns, disk, qtime: [numbers], logs: [{ i, level, source, text }] }.
+  // The ordinary day underneath is the same whatever the events are, so starting an event
+  // never changes the readings from before it.
+  function simulate(events) {
+    if (typeof events === "string") events = (SCENARIOS[events] || SCENARIOS.normal).events;
+    const rng = mulberry32(7);
     const day = { cpu: [], conns: [], disk: [], qtime: [], logs: [] };
     const log = (i, level, source, text) => day.logs.push({ i, level, source, text });
-    let refused = 0;
+    const going = (key, i) => events.find((e) => e.key === key && i >= e.at && (e.until == null || i < e.until));
     for (let i = 0; i < POINTS; i++) {
       const h = i / 12;
+      const n = [rng() - 0.5, rng() - 0.5, rng() - 0.5, rng() - 0.5, rng() - 0.5], r = [rng(), rng()];
       const open = smooth(h, 9, 10.5) - smooth(h, 19.5, 21);
       const busy = 0.08 + open * (0.5 + 0.25 * Math.exp(-((h - 12.5) ** 2) / 2) + 0.2 * Math.exp(-((h - 17.5) ** 2) / 2));
       const backup = h >= 2 && h < 2.5 ? 1 : 0;
-      let cpu = 6 + 42 * busy + 35 * backup + 6 * noise();
-      let conns = 3 + 24 * busy + 2 * backup + 3 * noise();
+      let cpu = 6 + 42 * busy + 35 * backup + 6 * n[0];
+      let conns = 3 + 24 * busy + 2 * backup + 3 * n[1];
       let disk = 61 + 0.4 * (h / 24);
-      let qtime = 9 + 14 * busy + 20 * backup + 4 * noise();
+      let qtime = 9 + 14 * busy + 20 * backup + 4 * n[2];
 
       if (i === 24) log(i, "LOG", "backup", "nightly backup started");
       if (i === 30) log(i, "LOG", "backup", "nightly backup complete: 2.1 GB written in 28 min");
       if (i % 36 === 7) log(i, "LOG", "postgres", "checkpoint complete: wrote " + Math.round(40 + 400 * busy) + " buffers");
 
-      if (scenario === "slow" && h >= 14.17) {
-        qtime = 1400 + 900 * busy + 500 * noise();
-        cpu = 91 + 10 * noise();
-        conns += 18 + 4 * noise();
-        if (i % 2 === 0) log(i, "LOG", "postgres", "duration: " + (6200 + Math.round(4000 * rng())) +
+      if (going("slow", i)) {
+        qtime = 1400 + 900 * busy + 500 * n[3];
+        cpu = 91 + 10 * n[4];
+        conns += 18 + 4 * n[3];
+        if (i % 2 === 0) log(i, "LOG", "postgres", "duration: " + (6200 + Math.round(4000 * r[0])) +
           ".4 ms  statement: SELECT * FROM sales WHERE payment = 'gift card' ORDER BY sale_date");
       }
-      if (scenario === "leak" && h >= 11) {
-        const leaked = 6 + (h - 11) * 9;
-        conns = Math.max(conns, leaked + 2 * noise());
+      const leak = going("leak", i);
+      if (leak) {
+        conns = Math.max(conns, 6 + ((i - leak.at) / 12) * 9 + 2 * n[3]);
         if (conns >= 100) {
           conns = 100;
-          if (refused++ % 2 === 0) log(i, "FATAL", "postgres", "sorry, too many clients already");
+          if (i % 2 === 0) log(i, "FATAL", "postgres", "sorry, too many clients already");
         }
       }
-      if (scenario === "disk" && h >= 9) {
-        disk += (h - 9) * 2.15;
-        cpu += 6;
-        if (i % 4 === 1) log(i, "LOG", "postgres", "checkpoints are occurring too frequently (" + (18 + Math.round(8 * rng())) + " seconds apart)");
-        if (i % 12 === 0) log(i, "LOG", "monitor", "largest table: debug_events, " + round1(1.2 + (h - 9) * 1.1) +
-          " GB (grew 1.1 GB in the last hour)");
+      // What a growing table wrote stays on the disk after the growing stops.
+      events.filter((e) => e.key === "disk" && i >= e.at).forEach((e) => {
+        const end = e.until == null ? i : Math.min(i, e.until);
+        disk += ((end - e.at) / 12) * 2.15;
+        if (i < (e.until == null ? POINTS : e.until)) {
+          cpu += 6;
+          if (i % 4 === 1) log(i, "LOG", "postgres", "checkpoints are occurring too frequently (" + (18 + Math.round(8 * r[0])) + " seconds apart)");
+          if ((i - e.at) % 12 === 0) log(i, "LOG", "monitor", "largest table: debug_events, " + round1(1.2 + ((i - e.at) / 12) * 1.1) +
+            " GB (grew 1.1 GB in the last hour)");
+        }
+      });
+      if (going("logins", i)) {
+        conns += 30 + 6 * n[3];
+        cpu += 12;
+        log(i, "FATAL", "postgres", 'password authentication failed for user "maya" (' + (40 + Math.round(30 * r[1])) +
+          " times in 5 minutes, from 203.0.113.57)");
       }
       day.cpu.push(round1(clamp(cpu, 0, 100)));
       day.conns.push(Math.round(clamp(conns, 0, 100)));
@@ -184,16 +239,18 @@
     return alerts;
   }
 
-  // From the last `hours` of disk readings: how fast it is filling (points per hour) and
-  // how many hours until 100%. hoursLeft is null if it is not filling.
+  // From the last `hours` of disk readings (fewer, early in the day): how fast it is
+  // filling (points per hour) and how many hours until 100%. hoursLeft is null if it is
+  // not filling.
   function diskForecast(disk, hours) {
-    const n = (hours || 3) * 12, last = disk[disk.length - 1], first = disk[disk.length - 1 - n];
-    const perHour = (last - first) / (hours || 3);
+    const n = Math.min((hours || 3) * 12, disk.length - 1);
+    if (n < 1) return { perHour: 0, hoursLeft: null };
+    const last = disk[disk.length - 1], perHour = ((last - disk[disk.length - 1 - n]) / n) * 12;
     return { perHour: round1(perHour), hoursLeft: perHour > 0.1 ? round1((100 - last) / perHour) : null };
   }
 
-  const logic = { PRIVILEGES, METRICS, SCENARIOS, CAUSES, privilegeSQL, membershipSQL, createRoleSQL,
-    dropRoleSQL, roleNameProblem, via, simulate, alertsFor, diskForecast, timeLabel };
+  const logic = { PRIVILEGES, METRICS, EVENTS, SCENARIOS, CAUSES, privilegeSQL, membershipSQL, createRoleSQL,
+    dropRoleSQL, roleNameProblem, via, simulate, alertsFor, diskForecast, timeLabel, timeIndex };
   if (typeof module !== "undefined" && module.exports) { module.exports = logic; return; }
 
   // === In the browser ==================================================================
@@ -255,6 +312,11 @@
     return labs[id];
   }
 
+  // Where the console records what was run through it (the Activity log). It is in its
+  // own schema, so it is not one of the shop's tables and no shop role can touch it.
+  const ACTIVITY_SQL = `DROP SCHEMA IF EXISTS console CASCADE; CREATE SCHEMA console;
+    CREATE TABLE console.activity (id SERIAL PRIMARY KEY, at TEXT, who TEXT, statement TEXT, outcome TEXT);`;
+
   // After every seed and reset: the shop's ordinary staff, then the lab's own setup. One
   // page has one database, so it has one lab: the first one asked for.
   let staffHook = false;
@@ -269,6 +331,7 @@
         staff = await response.text();
       }
       await pg.exec(staff);
+      await pg.exec(ACTIVITY_SQL);
       const lab = await loadLab(root, labId);
       if (lab && lab.setupSQL) await pg.exec(lab.setupSQL);
     });
@@ -368,6 +431,7 @@
       ran.push(entry);
       try { await pg.exec(sql); }
       catch (error) { entry.error = error.message || String(error); await pg.exec("ROLLBACK").catch(() => {}); }
+      await record(pg, "admin (you)", sql, entry.error ? "refused: " + entry.error : "ok");
       await refresh();
     }
 
@@ -376,22 +440,29 @@
       const sql = tryEditor.value;
       if (!sql.trim()) return;
       tryOutput.textContent = "";
+      const who = selected;
+      let outcome;
       try {
         await pg.exec(`SET ROLE ${selected}`);
         const result = await SQL.run(pg, sql);
         if (result.table) {
           tryOutput.append(SQL.renderTable(result.table));
           tryOutput.prepend(el("p", "con-ran-as", `Ran as ${selected}: ${SQL.plural(result.table.rows.length, "row")}.`));
+          outcome = "ok: " + SQL.plural(result.table.rows.length, "row") + " returned";
         } else {
+          outcome = "ok: " + SQL.plural(result.affected || 0, "row") + " affected";
           tryOutput.append(el("p", "con-ran-as", `Ran as ${selected}: done, ${SQL.plural(result.affected || 0, "row")} affected.`));
         }
       } catch (error) {
         await pg.exec("ROLLBACK").catch(() => {});
         tryOutput.append(el("p", "con-ran-as", `Ran as ${selected}:`),
           el("pre", "sql-error", SQL.describeError(error, sql).join("\n")));
+        outcome = "refused: " + (error.message || String(error));
       } finally {
         await pg.exec("RESET ROLE").catch(() => {});
       }
+      await record(pg, who, sql, outcome);
+      document.dispatchEvent(new CustomEvent("console-changed"));
     }
 
     function renderRoleList() {
@@ -549,6 +620,175 @@
     });
   }
 
+  // --- The clock, and what has happened today -------------------------------------------
+
+  // One per page, shared by every panel that is "live": the time at the shop (which only
+  // moves when someone moves it), the events started so far, and the log lines that real
+  // events have added. Panels redraw on the "console-clock" event.
+  const dayStart = { now: timeIndex("12:00"), events: [] };   // a lab can change where the day starts
+  const live = { now: dayStart.now, events: [], logs: [] };
+  const tick = () => document.dispatchEvent(new CustomEvent("console-clock"));
+  function restartDay() {
+    live.now = dayStart.now;
+    live.events = dayStart.events.map((e) => Object.assign({}, e));
+    live.logs = [];
+    tick();
+  }
+  function advance(readings) { live.now = Math.min(POINTS - 1, live.now + readings); tick(); }
+
+  // Keep a record of a statement someone ran through the console (the Activity log).
+  async function record(pg, who, statement, outcome) {
+    try {
+      await pg.query("INSERT INTO console.activity (at, who, statement, outcome) VALUES ($1, $2, $3, $4)",
+        [timeLabel(live.now), who, statement.trim(), outcome]);
+    } catch (error) { /* the log must never stop the work */ }
+  }
+
+  async function startEvent(key, root) {
+    const event = EVENTS[key];
+    if (event.kind === "real") {
+      const { pg } = await SQL.database(DB, root);
+      let outcome;
+      try {
+        await pg.exec(`SET ROLE ${event.as}`);
+        const result = await SQL.run(pg, event.sql);
+        outcome = "ok: " + SQL.plural(result.affected || 0, "row") + " affected";
+        live.logs.push({ i: live.now, level: "LOG", source: "postgres", text: `statement: ${event.sql}  (user ${event.as})` });
+      } catch (error) {
+        await pg.exec("ROLLBACK").catch(() => {});
+        outcome = "refused: " + (error.message || String(error));
+        live.logs.push({ i: live.now, level: "ERROR", source: "postgres", text: `${error.message}  (user ${event.as})` });
+      } finally {
+        await pg.exec("RESET ROLE").catch(() => {});
+      }
+      await record(pg, event.as, event.sql, outcome);
+      live.events.push({ key, at: live.now, until: live.now, outcome });
+      document.dispatchEvent(new CustomEvent("console-changed"));
+    } else {
+      live.events.push({ key, at: live.now, until: event.lasts ? Math.min(POINTS, live.now + event.lasts) : null });
+    }
+    tick();
+  }
+  function stopEvent(index) { live.events[index].until = live.now; tick(); }
+
+  // The time at the shop, and the buttons that move it.
+  function clockBar() {
+    const bar = el("div", "con-clock");
+    const time = el("strong", "con-clock-time");
+    const moves = [["+15 min", 3], ["+1 hour", 12], ["To the end of the day", POINTS]].map(([text, n]) => button("con-secondary", text, () => advance(n)));
+    const again = button("con-quiet", "Start the day again", restartDay);
+    again.title = "Back to the start of the day, with nothing having happened. The database is not changed.";
+    bar.append(el("span", "con-clock-label", "Time at the shop"), time, ...moves, again);
+    const show = () => { time.textContent = timeLabel(live.now); moves.forEach((b) => { b.disabled = live.now >= POINTS - 1; }); };
+    document.addEventListener("console-clock", show);
+    show();
+    return bar;
+  }
+
+  // Buttons that start events, and the list of what has happened so far today.
+  function eventList(keys, root, compact) {
+    const box = el("div", "con-events" + (compact ? " con-compact" : ""));
+    const choices = el("div", "con-eventchoices");
+    const happened = el("div", "con-happened");
+    keys.forEach((key) => {
+      const event = EVENTS[key];
+      const card = el("div", "con-event");
+      const start = button("con-primary", compact ? event.name : "Start now", async () => { start.disabled = true; await startEvent(key, root); start.disabled = false; });
+      start.dataset.event = key;
+      if (compact) card.append(start);
+      else {
+        const title = el("h4", null, event.name);
+        title.append(el("span", "con-tag", event.kind === "real" ? "real" : "simulated"));
+        card.append(title, el("p", null, event.about), el("p", "con-hint", "Where to look: " + event.watch), start);
+      }
+      choices.append(card);
+    });
+    function show() {
+      happened.textContent = "";
+      if (compact && !live.events.length) return;
+      happened.append(el("h4", null, "What has happened today"));
+      if (!live.events.length) { happened.append(el("p", "con-hint", "Nothing yet. Start an event, then move the clock forward and look at the other sections.")); return; }
+      const list = el("ul", "con-happenedlist");
+      live.events.forEach((e, index) => {
+        const li = el("li");
+        li.append(el("span", "con-when", timeLabel(e.at)), " " + EVENTS[e.key].name);
+        if (e.outcome) li.append(el("span", "con-hint", " (" + e.outcome + ")"));
+        else if (e.until == null || e.until > live.now) {
+          li.append(el("span", "con-hint", " still going on "));
+          li.append(button("con-quiet", "Stop it", () => stopEvent(index)));
+        } else li.append(el("span", "con-hint", ` until ${timeLabel(Math.min(e.until, POINTS - 1))}`));
+        list.append(li);
+      });
+      happened.append(list);
+    }
+    document.addEventListener("console-clock", show);
+    show();
+    box.append(choices, happened);
+    return box;
+  }
+
+  // options: { root }
+  function simulatePanel(box, options) {
+    const panel = el("div", "con-simulate con-full");
+    panel.append(el("p", "con-kind con-simulated", "Mostly simulated: each event says whether it changes the real database or the made-up measurements."),
+      el("p", "con-lead", "Start an event. Then move the clock forward and look at the other sections to see what it did."),
+      eventList(Object.keys(EVENTS), options.root, false));
+    box.append(panel);
+    box.conReady = true;
+  }
+
+  // --- The activity log -----------------------------------------------------------------
+
+  // options: { root, lab }
+  function activityPanel(box, options) {
+    useStaff(options.root, options.lab);
+    let pg = null, who = "";
+    const panel = el("div", "con-activity con-full");
+    const status = el("p", "con-status", "Starting the database (a few seconds, the first time)…");
+    const bar = el("div", "con-bar");
+    const out = el("div", "con-activity-out");
+    panel.append(el("p", "con-kind con-real", "Real: every statement run through this console is recorded here, with who ran it and what happened."),
+      status, bar, out,
+      el("p", "con-hint", "A real server keeps a record like this through its logging settings or an audit extension. Here the console keeps it. The times are the shop's clock."));
+    box.append(panel);
+
+    async function render() {
+      const rows = (await pg.query("SELECT at, who, statement, outcome FROM console.activity ORDER BY id")).rows;
+      status.hidden = true;
+      bar.textContent = "";
+      const people = Array.from(new Set(rows.map((r) => r.who)));
+      if (who && !people.includes(who)) who = "";
+      const select = el("select");
+      [["", "Everyone"]].concat(people.map((p) => [p, p])).forEach(([value, text]) => { const o = el("option", null, text); o.value = value; select.append(o); });
+      select.value = who;
+      select.addEventListener("change", () => { who = select.value; render(); });
+      const label = el("label", "con-check", "Run by: "); label.append(select);
+      const shown = rows.filter((r) => !who || r.who === who);
+      bar.append(label, el("span", "con-hint", `${shown.length} of ${rows.length} statements`));
+      out.textContent = "";
+      if (!rows.length) { out.append(el("p", "con-hint", "Nothing yet. Change a privilege, run a query as someone, or start an event.")); return; }
+      const table = el("table", "con-matrix con-activity-table");
+      const head = table.createTHead().insertRow();
+      ["Time", "Who", "Statement", "What happened"].forEach((h) => head.append(el("th", null, h)));
+      const body = table.createTBody();
+      shown.forEach((r) => {
+        const tr = body.insertRow();
+        tr.append(el("td", null, r.at), el("td", "con-who", r.who));
+        const statement = tr.insertCell(); statement.append(el("code", null, r.statement));
+        tr.append(el("td", /^refused/.test(r.outcome) ? "con-refused" : null, r.outcome));
+      });
+      out.append(table);
+    }
+    let queued = Promise.resolve();
+    const again = () => { if (pg) queued = queued.then(render).catch(() => {}); };
+    whenVisible(box, async () => {
+      try { pg = (await SQL.database(DB, options.root)).pg; await render(); box.conReady = true; }
+      catch (error) { status.textContent = error.message || String(error); }
+    });
+    document.addEventListener("console-changed", again);
+    document.addEventListener("course-db-reset", again);
+  }
+
   // --- The monitoring panel ------------------------------------------------------------
 
   const SVG = "http://www.w3.org/2000/svg";
@@ -560,61 +800,62 @@
   }
   const format = (metric, value) => value + METRICS[metric].unit;
 
-  // One metric's chart (wide: drawn for a panel that shows only this one). Returns { node, setCross(i or null), setThreshold(n) }.
-  function chart(metric, values, threshold, onCross, wide) {
+  // One metric's chart: the day's readings up to `now` (wide: drawn for a panel that shows
+  // only this one; short: with less height, to leave room on a slide). Returns { node, setCross(i or null) }.
+  function chart(metric, values, now, threshold, onCross, wide, short) {
     const spec = METRICS[metric];
-    const W = wide ? 900 : 520, H = wide ? 250 : 190, left = 50, right = 12, top = 10, bottom = 26;
+    const W = wide ? 900 : 520, H = short ? 165 : wide ? 250 : 190, left = 50, right = 12, top = 10, bottom = 26;
     const plotW = W - left - right, plotH = H - top - bottom;
-    let yMax = spec.max, limit = threshold;
+    const seen = values.slice(0, now + 1);
+    let yMax = spec.max;
+    if (!yMax) {                                     // query time: scale to the data and the rule
+      const peak = Math.max(Math.max.apply(null, seen) * 1.1, threshold * 1.25, 50);
+      const step = Math.pow(10, Math.floor(Math.log10(peak)));
+      yMax = Math.ceil(peak / step) * step;
+    }
     const x = (i) => left + (i / (POINTS - 1)) * plotW;
     const y = (v) => top + plotH - (Math.min(v, yMax) / yMax) * plotH;
 
     const wrap = el("figure", "con-chart" + (wide ? " con-wide" : ""));
     const head = el("figcaption");
-    const name = el("span", "con-chart-name", spec.name);
     const readout = el("span", "con-chart-value");
-    head.append(name, readout);
+    head.append(el("span", "con-chart-name", spec.name), readout);
     const picture = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: "0" });
+    picture.setAttribute("aria-label", `${spec.name}, from 00:00 to ${timeLabel(now)}. Now ${format(metric, values[now])}. Alert rule: above ${format(metric, threshold)}.`);
     wrap.append(head, picture);
 
-    function draw() {
-      if (!spec.max) {                               // query time: scale to the data and the rule
-        const peak = Math.max(Math.max.apply(null, values) * 1.1, limit * 1.25, 50);
-        const step = Math.pow(10, Math.floor(Math.log10(peak)));
-        yMax = Math.ceil(peak / step) * step;
-      }
-      picture.textContent = "";
-      picture.setAttribute("aria-label", `${spec.name} over one day. Now ${format(metric, values[POINTS - 1])}. Alert rule: above ${format(metric, limit)}.`);
-      [0, 0.5, 1].forEach((f) => {
-        const v = yMax * f;
-        picture.append(svg("line", { x1: left, x2: W - right, y1: y(v), y2: y(v), class: "con-grid" }),
-          svg("text", { x: left - 6, y: y(v) + 4, class: "con-tick", "text-anchor": "end" }, String(Math.round(v))));
-      });
-      [0, 6, 12, 18, 24].forEach((hour) => {
-        const i = Math.min(POINTS - 1, hour * 12);
-        picture.append(svg("text", { x: x(i), y: H - 6, class: "con-tick", "text-anchor": hour === 0 ? "start" : hour === 24 ? "end" : "middle" },
-          String(hour).padStart(2, "0") + ":00"));
-      });
-      if (limit <= yMax) {
-        picture.append(svg("line", { x1: left, x2: W - right, y1: y(limit), y2: y(limit), class: "con-threshold" }),
-          svg("text", { x: W - right - 2, y: y(limit) - 5, class: "con-threshold-label", "text-anchor": "end" }, "alert above " + format(metric, limit)));
-      }
-      const path = values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
-      picture.append(svg("path", { d: path, class: "con-line" }));
-      alertsFor(values, limit).forEach((alert) => {
-        picture.append(svg("circle", { cx: x(alert.start), cy: y(values[alert.start]), r: 5, class: "con-alert-dot" }));
-      });
-      cross = svg("line", { y1: top, y2: top + plotH, class: "con-cross", visibility: "hidden" });
-      dot = svg("circle", { r: 4.5, class: "con-cross-dot", visibility: "hidden" });
-      picture.append(cross, dot);
+    [0, 0.5, 1].forEach((f) => {
+      const v = yMax * f;
+      picture.append(svg("line", { x1: left, x2: W - right, y1: y(v), y2: y(v), class: "con-grid" }),
+        svg("text", { x: left - 6, y: y(v) + 4, class: "con-tick", "text-anchor": "end" }, String(Math.round(v))));
+    });
+    [0, 6, 12, 18, 24].forEach((hour) => {
+      const i = Math.min(POINTS - 1, hour * 12);
+      picture.append(svg("text", { x: x(i), y: H - 6, class: "con-tick", "text-anchor": hour === 0 ? "start" : hour === 24 ? "end" : "middle" },
+        String(hour).padStart(2, "0") + ":00"));
+    });
+    if (threshold <= yMax) {
+      picture.append(svg("line", { x1: left, x2: W - right, y1: y(threshold), y2: y(threshold), class: "con-threshold" }),
+        svg("text", { x: W - right - 2, y: y(threshold) - 5, class: "con-threshold-label", "text-anchor": "end" }, "alert above " + format(metric, threshold)));
     }
-    let cross, dot, at = null;
+    if (now < POINTS - 1) {                          // the rest of the day has not happened yet
+      picture.append(svg("line", { x1: x(now), x2: x(now), y1: top, y2: top + plotH, class: "con-nowline" }),
+        svg("text", { x: x(now) + 5, y: top + 12, class: "con-tick" }, "now"));
+    }
+    picture.append(svg("path", { d: seen.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" "), class: "con-line" }));
+    alertsFor(seen, threshold).forEach((alert) => {
+      picture.append(svg("circle", { cx: x(alert.start), cy: y(values[alert.start]), r: 5, class: "con-alert-dot" }));
+    });
+    const cross = svg("line", { y1: top, y2: top + plotH, class: "con-cross", visibility: "hidden" });
+    const dot = svg("circle", { r: 4.5, class: "con-cross-dot", visibility: "hidden" });
+    picture.append(cross, dot);
 
+    let at = null;
     function setCross(i) {
       at = i;
       if (i === null) {
         cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden");
-        readout.textContent = "now " + format(metric, values[POINTS - 1]);
+        readout.textContent = "now " + format(metric, values[now]);
         return;
       }
       cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
@@ -624,7 +865,7 @@
     const indexAt = (event) => {
       const box = picture.getBoundingClientRect();
       const px = ((event.clientX - box.left) / box.width) * W;
-      return clamp(Math.round(((px - left) / plotW) * (POINTS - 1)), 0, POINTS - 1);
+      return clamp(Math.round(((px - left) / plotW) * (POINTS - 1)), 0, now);
     };
     picture.addEventListener("pointermove", (event) => onCross(indexAt(event)));
     picture.addEventListener("pointerleave", () => onCross(null));
@@ -632,21 +873,22 @@
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (!step) return;
       event.preventDefault(); event.stopPropagation();
-      onCross(clamp((at === null ? POINTS - 1 : at) + step * (event.shiftKey ? 12 : 1), 0, POINTS - 1));
+      onCross(clamp((at === null ? now : at) + step * (event.shiftKey ? 12 : 1), 0, now));
     });
     picture.addEventListener("blur", () => onCross(null));
-
-    draw();
     setCross(null);
-    return { node: wrap, setCross, setThreshold(n) { limit = n; draw(); setCross(at); } };
+    return { node: wrap, setCross };
   }
 
-  // options: { full, scenario, days: [scenario keys] (full only), metrics: [keys], log: bool, diagnose: bool }
+  // options: { root, full, live: bool, events: [keys] (live, on a slide: buttons to start them),
+  //            scenario, days: [scenario keys] (not live), metrics: [keys], log: bool, diagnose: bool }
+  // Live: today, up to the shop's clock, with whatever events have started. Otherwise: one
+  // of the fixed days, whole.
   function monitoringPanel(box, options) {
     let scenario = options.scenario || "normal";
     const thresholds = {};
     Object.keys(METRICS).forEach((m) => { thresholds[m] = METRICS[m].threshold; });
-    let day, charts = {}, logLevel = "all";
+    let day, now, charts = {}, logLevel = "all";
 
     const panel = el("div", "con-monitor" + (options.full ? " con-full" : ""));
     const note = el("p", "con-kind con-simulated", "Simulated: these numbers are made up for practice. Nothing here is measured.");
@@ -660,7 +902,8 @@
     const tableBox = el("details", "con-datatable");
     side.append(rules, alertBox);
     panel.append(note);
-    if (options.full) panel.append(top);
+    if (options.live && !options.full) panel.append(clockBar(), eventList(options.events || [], options.root, true));
+    if (options.full && !options.live) panel.append(top);
     const layout = el("div", "con-monitor-body");
     layout.append(chartGrid, side);
     panel.append(layout);
@@ -669,7 +912,7 @@
     if (options.full) panel.append(tableBox);
     box.append(panel);
 
-    if (options.full) {
+    if (options.full && !options.live) {
       const label = el("label", "con-check", "Day: ");
       const select = el("select");
       // In a lab that asks what is wrong, the days are numbered, not named.
@@ -689,13 +932,13 @@
         const row = el("label", "con-rule");
         const input = el("input");
         input.type = "number"; input.min = "1"; input.max = METRICS[m].max || 100000; input.value = thresholds[m];
+        input.dataset.rule = m;
         keepKeys(input);
         input.addEventListener("change", () => {
           const n = Number(input.value);
-          if (!(n > 0)) { input.value = thresholds[m]; return; }
-          thresholds[m] = n;
-          charts[m].setThreshold(n);
-          renderAlerts();
+          if (n > 0) thresholds[m] = n;
+          load();
+          const again = rules.querySelector(`[data-rule="${m}"]`); if (again) again.focus();
         });
         row.append(el("span", null, METRICS[m].name + " above"), input, el("span", null, METRICS[m].unit.trim()));
         rules.append(row);
@@ -706,9 +949,9 @@
       alertBox.textContent = "";
       alertBox.append(el("h4", null, "Alerts"));
       const all = [];
-      options.metrics.forEach((m) => alertsFor(day[m], thresholds[m]).forEach((a) => all.push({ m, start: a.start, end: a.end })));
+      options.metrics.forEach((m) => alertsFor(day[m].slice(0, now + 1), thresholds[m]).forEach((a) => all.push({ m, start: a.start, end: a.end })));
       all.sort((a, b) => a.start - b.start);
-      if (!all.length) { alertBox.append(el("p", "con-hint", "No alerts today.")); }
+      if (!all.length) { alertBox.append(el("p", "con-hint", options.live ? "No alerts so far today." : "No alerts today.")); }
       const list = el("ul", "con-alertlist");
       all.forEach((a) => {
         const li = el("li", a.end === null ? "con-firing" : "con-ended");
@@ -719,7 +962,7 @@
       });
       alertBox.append(list);
       if (options.metrics.includes("disk")) {
-        const f = diskForecast(day.disk);
+        const f = diskForecast(day.disk.slice(0, now + 1));
         alertBox.append(el("p", "con-forecast", f.hoursLeft === null
           ? "Disk forecast: not filling."
           : `Disk forecast: filling ${f.perHour} points an hour. Full in about ${Math.round(f.hoursLeft)} hours.`));
@@ -783,7 +1026,7 @@
       head.append(el("th", null, "Time"));
       options.metrics.forEach((m) => head.append(el("th", null, METRICS[m].name)));
       const body = table.createTBody();
-      for (let i = 0; i < POINTS; i += 12) {
+      for (let i = 0; i <= now; i += 12) {
         const tr = body.insertRow();
         tr.append(el("th", null, timeLabel(i)));
         options.metrics.forEach((m) => tr.append(el("td", null, format(m, day[m][i]))));
@@ -791,20 +1034,29 @@
       tableBox.append(table);
     }
 
-    function load() {
-      day = simulate(scenario);
+    function load(keepQuestion) {
+      if (options.live) {
+        day = simulate(live.events);
+        now = live.now;
+        day.logs = day.logs.concat(live.logs).filter((l) => l.i <= now).sort((a, b) => a.i - b.i);
+      } else {
+        day = simulate(scenario);
+        now = POINTS - 1;
+      }
       chartGrid.textContent = "";
       charts = {};
       const cross = (i) => options.metrics.forEach((m) => charts[m].setCross(i));
-      options.metrics.forEach((m) => { charts[m] = chart(m, day[m], thresholds[m], cross, options.metrics.length === 1); chartGrid.append(charts[m].node); });
+      options.metrics.forEach((m) => { charts[m] = chart(m, day[m], now, thresholds[m], cross, options.metrics.length === 1, options.live && !options.full && options.log); chartGrid.append(charts[m].node); });
       renderRules();
       renderAlerts();
       if (options.log) renderLog();
-      if (options.diagnose) renderDiagnose();
+      if (options.diagnose && !keepQuestion) renderDiagnose();
       if (options.full) renderTable();
     }
     load();
+    if (options.live) document.addEventListener("console-clock", () => load(true));
     whenVisible(box, () => setTimeout(logEnd, 50));
+    document.addEventListener("console-shown", logEnd);   // a section of the whole console came up
     box.conReady = true;
   }
 
@@ -819,7 +1071,9 @@
 
     const sections = [
       { key: "roles", text: "Roles and privileges" },
+      { key: "activity", text: "Activity log" },
       { key: "monitoring", text: "Monitoring" },
+      { key: "simulate", text: "Simulate" },
       { key: "", text: "Connections", planned: true },
       { key: "", text: "Backups", planned: true },
       { key: "", text: "Availability", planned: true },
@@ -878,12 +1132,24 @@
       again();
     }
 
+    // A lab can say what time it is and what has already happened today.
+    const monitoring = (lab && lab.monitoring) || {};
+    const liveDay = !monitoring.days;
+    if (lab && lab.timeline) {
+      dayStart.now = timeIndex(lab.timeline.now || "12:00");
+      dayStart.events = (lab.timeline.events || []).map((e) => ({ key: e.key, at: timeIndex(e.at), until: e.until ? timeIndex(e.until) : null }));
+    }
+    restartDay();
+    document.addEventListener("course-db-reset", restartDay);
+    if (liveDay && (views.monitoring || views.simulate)) labBar.before(clockBar());
+
     const start = (lab && lab.start) || {};
+    if (views.activity) activityPanel(views.activity, { root, lab: lab ? labId : "" });
+    if (views.simulate) simulatePanel(views.simulate, { root });
     if (views.roles) rolesPanel(views.roles, { root, lab: lab ? labId : "", full: true, role: start.role, tables: null, try: start.try || "" });
     if (views.monitoring) {
-      const monitoring = (lab && lab.monitoring) || {};
-      const days = monitoring.days || Object.keys(SCENARIOS);
-      monitoringPanel(views.monitoring, { full: true, scenario: days[0], days, metrics: ["cpu", "conns", "disk", "qtime"],
+      const days = monitoring.days || [];
+      monitoringPanel(views.monitoring, { root, full: true, live: liveDay, scenario: days[0], days, metrics: ["cpu", "conns", "disk", "qtime"],
         log: true, diagnose: !!monitoring.diagnose });
     }
     function show(key) {
@@ -893,6 +1159,7 @@
         b.setAttribute("aria-current", b.dataset.section === key ? "page" : "false");
       });
       if (location.hash.slice(1) !== key) history.replaceState(null, "", location.pathname + location.search + "#" + key);
+      document.dispatchEvent(new CustomEvent("console-shown"));
     }
     const first = Object.keys(views)[0];
     show(views[location.hash.slice(1)] ? location.hash.slice(1) : first);
@@ -904,8 +1171,10 @@
       const list = (text) => (text ? text.split(",").map((s) => s.trim()).filter(Boolean) : null);
       if (d.panel === "full") fullConsole(box, root);
       else if (d.panel === "monitoring") {
-        monitoringPanel(box, { full: false, scenario: d.scenario, metrics: list(d.metrics) || ["cpu", "conns", "disk", "qtime"],
-          log: d.log === "true", diagnose: d.diagnose === "true" });
+        const live = d.live === "true";
+        if (live) useStaff(root, d.lab || "");
+        monitoringPanel(box, { root, full: false, live, events: list(d.events) || [], scenario: d.scenario,
+          metrics: list(d.metrics) || ["cpu", "conns", "disk", "qtime"], log: d.log === "true", diagnose: d.diagnose === "true" });
       } else rolesPanel(box, { root, lab: d.lab || "", full: false, role: d.role, tables: list(d.tables), try: d.try || "" });
     });
   }

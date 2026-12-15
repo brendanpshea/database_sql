@@ -25,17 +25,27 @@ To add a lab, add three files and one line:
       "check": "SELECT ... one value, true when the task is done" }
   ],
   "done": "Shown when every task is done.",
-  "monitoring": { "days": ["normal", "slow", "leak", "disk"], "diagnose": true }
+  "monitoring": { "days": ["normal", "slow", "leak", "disk"], "diagnose": true },
+  "timeline": { "now": "16:00", "events": [{ "key": "leak", "at": "11:00" }] }
 }
 ```
 
-- `panels` lists the sections to show (`roles`, `monitoring`); leave it out for all of them.
+- `panels` lists the sections to show (`roles`, `activity`, `monitoring`, `simulate`);
+  leave it out for all of them. Leave `simulate` out to keep students from seeing, or
+  starting, events.
 - A task's `check` is ordinary SQL, run as the database owner after every change. It must
   return true only when the task is done. A check that fails with an error (it names a
   role that no longer exists) counts as not done. `has_table_privilege` and `pg_has_role`
   do most of the work; the two roles labs here are examples.
+- A task can also check what was run: `console.activity` (columns `at`, `who`, `statement`,
+  `outcome`) holds every statement run through the console.
 - `monitoring.days` chooses and orders the simulated days. With `diagnose`, the days are
   numbered instead of named and the student is asked what is happening on each.
+
+- `timeline` is for a lab that uses today's live monitoring instead of fixed days: the time
+  the shop's clock starts at, and simulated events that have already started (the keys are
+  in `EVENTS` in `theme/console/console.js`). The setup SQL can plant a real incident the
+  same way: run a statement as a role, and add a row to `console.activity`.
 
 Run `node --test tests/` after adding a lab: every task must start not done, and be done
 after the solution runs.

@@ -69,11 +69,18 @@ The connections line shows that something is wrong. The log shows what.
 ::: {.console panel="monitoring" scenario="leak" metrics="conns" log="true"}
 :::
 
+## Start an event, then move the clock
+
+Start an event, move the clock an hour, and read the log. Did an alert fire?
+
+::: {.console panel="monitoring" live="true" events="logins,leak" metrics="conns" log="true"}
+:::
+
 ## For labs: the whole console
 
 The console is the tool. A lab is a small file that says who is at the shop, what is wrong, and what to do.
 
-- [Free play](index.html): the shop's ordinary staff, no tasks.
+- [Free play](index.html): the shop's ordinary staff, no tasks. **Simulate** starts events; the clock moves when you move it.
 - [Lab: the intern has too much access](index.html?lab=intern-access)
 - [Lab: read-only access for the accountant](index.html?lab=accountant) (the same console, different people)
 - [Lab: four days at the shop](index.html?lab=four-days) (monitoring)

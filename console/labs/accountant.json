@@ -3,7 +3,8 @@
   "intro": "dana is an outside accountant who needs the shop's sales figures once a year. dana must not see who the customers are.",
   "setup": "accountant.setup.sql",
   "panels": [
-    "roles"
+    "roles",
+    "activity"
   ],
   "start": {
     "role": "dana",

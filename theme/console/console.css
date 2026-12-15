@@ -278,3 +278,32 @@
 .reveal .db-console pre.con-loglines { max-height: 6.6em; }
 .reveal .db-console pre.con-sql { max-height: 4.4em; }
 .reveal .db-console .con-main > div { margin-bottom: 0.35em; }
+
+/* --- The clock, events, and the activity log --- */
+.db-console .con-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.7em; margin-bottom: 0.8em; padding: 0.4em 0.8em; border-radius: 6px; background: var(--con-raised); }
+.db-console .con-clock-label { color: var(--con-muted); }
+.db-console .con-clock-time { min-width: 3.2em; font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; font-size: 1.25em; }
+.db-console button:disabled { opacity: 0.45; cursor: default; }
+.db-console .con-lead { max-width: 60em; margin-bottom: 0.7em; }
+.db-console .con-eventchoices { display: grid; grid-template-columns: repeat(auto-fill, minmax(19em, 1fr)); gap: 0.8em; }
+.db-console .con-event { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3em; padding: 0.6em 0.8em; border-radius: 6px; background: var(--con-raised); }
+.db-console .con-event .con-primary { margin-top: auto; }
+.db-console .con-happened { margin-top: 1em; }
+.db-console .con-happenedlist { margin: 0.3em 0; padding: 0; list-style: none; }
+.db-console .con-happenedlist li { margin: 0.25em 0; }
+.db-console .con-when { font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; font-weight: 700; }
+.db-console .con-compact .con-eventchoices { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.db-console .con-compact .con-event { padding: 0; background: none; }
+.db-console .con-compact .con-happened { margin: 0.3em 0 0.5em; }
+.db-console .con-compact .con-happened h4 { display: none; }
+.db-console .con-compact .con-happenedlist { display: flex; flex-wrap: wrap; gap: 0 1.5em; font-size: 0.9em; }
+.db-console .con-nowline { stroke: var(--con-ink); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.8; }
+.db-console .con-activity-table td { vertical-align: top; }
+.db-console .con-activity-table code { white-space: pre-wrap; }
+.db-console .con-who { font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; white-space: nowrap; }
+.db-console .con-refused { border-left: 4px solid var(--con-bad) !important; }
+.reveal .db-console .con-clock { margin-bottom: 0.4em; padding: 0.25em 0.7em; }
+.reveal .db-console .con-monitor .con-clock ~ .con-serverlog pre.con-loglines { max-height: 4.4em; }
+.reveal .db-console .con-monitor .con-kind { margin-bottom: 0.3em; }
+.reveal .db-console .con-rules .con-hint { display: none; }
+.reveal .db-console .con-alerts { margin-top: 0.4em; }

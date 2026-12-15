@@ -64,8 +64,14 @@ is a small one for the record store, built for those lectures:
 - **Roles and privileges** is real. It runs on the same in-browser PostgreSQL as the SQL
   runner, with the shop's ordinary staff from `data/records/staff.sql`. Every click shows the SQL
   it ran.
-- **Monitoring** is simulated: four made-up days, with alert rules and a disk forecast
-  computed from them. The panel says so.
+- **Activity log** is real too: every statement run through the console, who ran it, and
+  what happened.
+- **Monitoring** is simulated: a made-up day, with alert rules and a disk forecast
+  computed from it. The panel says so.
+- **Simulate** starts events (a slow query, a password-guessing attack, an UPDATE with no
+  WHERE) that show up in the other sections. The page has one clock, which moves only when
+  someone moves it. Events are defined in `EVENTS` in the code; a simulated one changes
+  the made-up measurements, a real one runs SQL as one of the shop's roles.
 - The code is `theme/console/console.js`. Check it with `node --test tests/` and, after
   `quarto render`, `node tools/check_console.js` (which does the lab in a real browser).
 

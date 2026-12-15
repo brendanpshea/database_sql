@@ -57,3 +57,38 @@ test("the disk forecast is the recent rate carried forward", () => {
   assert.equal(c.timeLabel(0), "00:00");
   assert.equal(c.timeLabel(287), "23:55");
 });
+
+test("starting an event never changes the readings from before it", () => {
+  const plain = c.simulate([]), at = c.timeIndex("14:00");
+  assert.equal(at, 168);
+  for (const key of ["slow", "leak", "disk", "logins"]) {
+    const day = c.simulate([{ key, at, until: null }]);
+    Object.keys(c.METRICS).forEach((m) => assert.deepEqual(day[m].slice(0, at), plain[m].slice(0, at), `${key} leaves ${m} alone before 14:00`));
+    assert.ok(Object.keys(c.METRICS).some((m) => [6, 72].some((later) => day[m][at + later] !== plain[m][at + later])), `${key} changes something after 14:00`);
+    // (A leak writes nothing until the server runs out of connections, hours later.)
+    if (key !== "leak") assert.ok(day.logs.length > plain.logs.length, `${key} writes to the log`);
+  }
+});
+
+test("stopping an event ends its effect, except what is already on the disk", () => {
+  const plain = c.simulate([]);
+  const slow = c.simulate([{ key: "slow", at: 150, until: 170 }]);
+  assert.ok(slow.qtime[160] > 1000);
+  assert.equal(slow.qtime[200], plain.qtime[200]);
+  const disk = c.simulate([{ key: "disk", at: 150, until: 170 }]);
+  assert.ok(disk.disk[170] > plain.disk[170] + 3, "the disk filled while the table grew");
+  assert.ok(Math.abs((disk.disk[250] - plain.disk[250]) - (disk.disk[170] - plain.disk[170])) < 0.2, "and stays that full afterwards");
+});
+
+test("password guessing shows in the log, and raises no alert", () => {
+  const day = c.simulate([{ key: "logins", at: 144, until: 152 }]);
+  assert.equal(day.logs.filter((l) => /password authentication failed/.test(l.text)).length, 8);
+  Object.keys(c.METRICS).forEach((m) => assert.deepEqual(c.alertsFor(day[m], c.METRICS[m].threshold), []));
+});
+
+test("every event says what it is, and a real one says what it runs and as whom", () => {
+  Object.values(c.EVENTS).forEach((event) => {
+    assert.ok(event.name && event.about && event.watch);
+    assert.ok(event.kind === "simulated" || (event.kind === "real" && event.as && event.sql));
+  });
+});

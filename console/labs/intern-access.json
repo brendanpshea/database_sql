@@ -3,7 +3,8 @@
   "intro": "Someone in a hurry gave alex, the intern, every privilege on every table. Put the shop's access right.",
   "setup": "intern-access.setup.sql",
   "panels": [
-    "roles"
+    "roles",
+    "activity"
   ],
   "start": {
     "role": "alex"
