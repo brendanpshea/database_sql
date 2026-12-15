@@ -1,0 +1,134 @@
+# DS0-002 V2 acronym list (objectives PDF v3.0, pp. 11-13), with expansions as printed.
+#
+# Many of these name ideas that appear nowhere in the objective bullets (CDC, HSM,
+# LDAP, TDE, VPC, ...), so outline.yml assigns every acronym to the lecture that
+# defines it.
+#
+# `corrections` lists expansions that are wrong or unusual. Teach the correct form
+# and point out the exam's wording.
+
+acronyms:
+  2FA: Two-factor Authentication
+  ABAC: Attribute-based Access Control
+  ACID: Atomicity, Consistency, Isolation, and Durability
+  ACL: Access Control List
+  AES: Advanced Encryption Standard
+  ANSI: American National Standards Institute
+  API: Application Programming Interface
+  ASCII: American Standard Code for Information Interchange
+  BASE: Basically Available, Soft State, and Eventually Consistent
+  BLOB: Binary Large Object
+  BYOK: Bring Your Own Key
+  CI/CD: Continuous Integration and Continuous Delivery
+  CDC: change data capture
+  CLI: Command-line interface
+  CMK: customer-managed key
+  COOP: Continuity of Operations
+  CPU: Central Processing Unit
+  CRM: customer relationship management
+  CRUD: Create, Read, Update, and Delete
+  CSV: Comma-separated Values
+  CTE: Common Table Expression
+  DAC: Discretionary Access Control
+  DAS: Direct-attached Storage
+  DB: Database
+  DBaaS: Database as a Service
+  DBMS: Database Management Service
+  dbt: Data Build Tool
+  DCL: Data Control Language
+  DDL: Data Definition Language
+  DEK: data encryption key
+  DHCP: Dynamic Host Configuration Protocol
+  DLK: dead-letter queue
+  DLP: Data Loss Prevention
+  DML: Data Manipulation Language
+  DNS: Domain Name System
+  DoS: Denial of Service
+  DQL: Data Query Language
+  DR: Disaster Recovery
+  ELT: Extract, Load, Transform
+  ETL: Extract, Transform, Load
+  FTP: File Transfer Protocol
+  GDPR: General Data Protection Regulation
+  GUI: graphical user interface
+  HA: High Availability
+  HSM: Hardware Security Module
+  HTTP: Hypertext Transfer Protocol
+  HTTPS: Hypertext Transfer Protocol Secure
+  IaaS: Infrastructure as a Service
+  IAM: Identity and Access Management
+  IDE: Integrated Development Environment
+  I/O: Input/Output
+  IOPS: Input/Output Per Second
+  IP: Internet Protocol
+  JDBC: Java Database Connectivity
+  JSON: JavaScript Object Notation
+  KEK: key encryption key
+  KMS: key management system
+  KPI: Key Performance Indicator
+  KYOK: Keep Your Own Key
+  LAN: Local Area Network
+  LDAP: Lightweight Directory Access Protocol
+  LLM: Large Language Model
+  MAC: Mandatory Access Control
+  MCP: Model Context Protocol
+  MFA: Multifactor Authentication
+  MFT: managed file transfer
+  ML: machine learning
+  MySQL: My Structured Query Language
+  MZR: Multizone Region
+  NAS: Network-attached Storage
+  NFS: Network File System
+  NoSQL: Not Only Structured Query Language
+  ODBC: Open Database Connectivity
+  OLAP: Online Analytical Processing
+  OLTP: Online Transaction Processing
+  ORM: Object-relational Mapping
+  OS: Operating System
+  PaaS: Platform as a Service
+  PCI DSS: Payment Card Industry Data Security Standard
+  PHI: Personal Health Information
+  PHP: Hypertext Preprocessor
+  PII: Personally Identifiable Information
+  RAG: Retrieval-augmented Generation
+  RAM: Random-access Memory
+  RDBMS: Relational Database Management System
+  REST: Representational State Transfer
+  RPA: Robotic Process Automation
+  RPC: Remote Procedure Call
+  RPO: Recovery Point Objective
+  RTO: Recovery Time Objective
+  SaaS: Software as a Service
+  SAN: Storage Area Network
+  SDD: System Design Document
+  SFTP: Secure File Transfer Protocol
+  SLA: Service-level Agreement
+  SOAP: Simple Object Access Protocol
+  SOP: Standard Operating Procedure
+  SPN: Service Principal Name
+  SQL: Structured Query Language
+  SSD: Solid-state Drive
+  SSH: Secure Shell
+  SSL: Secure Sockets Layer
+  SSMS: SQL Server Management Studio
+  SSO: Single Sign-on
+  SSP: System Security Plan
+  TCL: Transaction Control Language
+  TCP/IP: Transmission Control Protocol/Internet Protocol
+  TDE: Transparent Data Encryption
+  TLS: Transport Layer Security
+  UML: Unified Modeling Language
+  URL: uniform resource locator
+  VLAN: Virtual LAN
+  VPC: Virtual Private Cloud
+  VPN: Virtual Private Network
+  VXLAN: Virtual Extensible LAN
+  XML: Extensible Markup Language
+  ZTA: Zero Trust architecture
+
+corrections:
+  DBMS: "Printed as 'Database Management Service'; the standard term is database management system."
+  DLK: "Printed as DLK; a dead-letter queue is normally abbreviated DLQ."
+  PHI: "Printed as 'Personal Health Information'; HIPAA's term is protected health information."
+  "CI/CD": "Printed here as 'Continuous Delivery'; objective 3.2 says 'continuous deployment'. Both are in use."
+  "I/O": "IOPS is printed as 'Input/Output Per Second'; the usual form is input/output operations per second (as objective 3.1 has it)."

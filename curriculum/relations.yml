@@ -1,0 +1,57 @@
+# Relationships between objective items that hold however the lectures are ordered.
+#
+# before: [A, B]
+#   A must be taught no later than B (the same lecture is fine). A lecture that
+#   deliberately breaks a rule lists A under `previews`, which marks it as a
+#   conscious forward reference.
+#
+# same_concept
+#   CompTIA lists some ideas under more than one objective. Teach each one once.
+#   If the members belong to different lectures, every later lecture must list an
+#   earlier member under `reinforces`, so it builds on the first treatment instead
+#   of repeating it.
+
+before:
+  - [1.2/crud, 1.2/set-based]                           # run a query before reasoning about sets
+  - [1.2/set-based, 1.2/subtypes/dql/joins]
+  - [1.2/subtypes/dql/joins, 1.2/subtypes/dql/nested]
+  - [1.2/subtypes/dql/nested, 1.2/subtypes/dql/windowing]
+  - [1.2/subtypes/dql/joins, 3.3/normalization]         # splitting tables makes sense once you can rejoin them
+  - [2.2/documentation/erd, 3.3/normalization]
+  - [3.3/normalization, 1.2/subtypes/ddl]               # design, then build
+  - [1.2/subtypes/ddl, 1.2/subtypes/dml]
+  - [1.2/subtypes/dml, 1.2/programming/triggers]
+  - [1.2/subtypes/tcl, 2.2/consistency/acid]
+  - [2.2/consistency/acid, 2.2/consistency/base]
+  - [1.2/subtypes/dql/joins, 3.3/management/views]
+  - [3.3/management/indexes, 2.1/validation/index-analysis]
+  - [3.2/tuning/query, 1.4/measuring]                   # query plans before ORM-generated SQL
+  - [2.1/requirements/sla, 5.2/metrics]                 # service levels before RPO and RTO
+  - [2.3, 4.4/logical]                                  # networks before network defenses
+  - [4.3, 4.1/protection/audit]                         # accounts before auditing accounts
+  - [4.1/encryption, 6.2/encryption]
+  - [4.1/protection, 4.2]                               # the techniques before the rules that require them
+  - [1.2/subtypes/tcl, 5.3/transaction-logging]
+  - [5.1, 5.2]                                          # backups before disaster recovery
+  - [1.1/data-types, 6.1/formats]
+  - [6.1, 6.2]
+
+same_concept:
+  - name: Firewalls
+    nodes: [2.3/networking/client-server/firewall, 4.4/logical/firewall]
+  - name: Multizone regions
+    nodes: [2.3/networking/client-server/multizone, 5.3/mzr]
+  - name: Patching
+    nodes: [3.2/patching, 4.4/attack-surface/patching]
+  - name: Indexes
+    nodes: [3.3/management/indexes, 3.2/tuning/index, 2.1/validation/index-analysis]
+  - name: Referential integrity
+    nodes: [3.3/management/relationships, 2.1/validation/referential-integrity]
+  - name: Backup alerts
+    nodes: [3.1/alerts/backup, 5.1/reports]
+  - name: Encryption keys
+    nodes: [4.1/encryption/at-rest, 6.2/encryption]
+  - name: SQL code review
+    nodes: [4.1/code-auditing/sql, 4.4/attacks/sql-injection]
+  - name: JSON
+    nodes: [1.1/nosql/document, 6.1/formats/json]

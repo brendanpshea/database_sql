@@ -1,0 +1,295 @@
+# Databases and SQL: lecture outline mapped to CompTIA DataSys+ (DS0-002 V2).
+#
+# DRAFT. The lecture list below is a proposal to react to, not a settled plan.
+#
+# Lectures are numbered by their position in this list; `id` is a stable slug that
+# does not change when lectures are reordered. References are paths into
+# objectives.yml, and a reference covers everything beneath it.
+#
+#   primary       Taught here. Every objective item needs exactly one primary lecture.
+#   reinforces    Revisited or applied here. Must already be taught in an earlier lecture.
+#   previews      Mentioned deliberately before the lecture that teaches it.
+#   acronyms      Acronyms from acronyms.yml that this lecture defines (each exactly once).
+#   dataset       The example database the lecture's live SQL runs against.
+#   lab           The hands-on activity (a SQL runner task or a purpose-built widget).
+#   kind          "review" for lectures that teach nothing new; "support" for lectures
+#                 that teach something the exam assumes but never lists.
+#
+# Check it with:  python tools/check_outline.py
+
+course: Databases and SQL
+exam: DS0-002
+target_lectures: 25
+
+checks:
+  max_primary_items: 30       # warn when a lecture owns more objective items than this
+  balance_tolerance: 3        # percentage points; see the balance table in the report
+  perspective_kinds: [history, ethics]
+  require_perspectives: false # not decided for this course; set true to require one per lecture
+
+units:
+  - id: querying
+    title: "Asking Questions: Tables and SELECT"
+  - id: building
+    title: "Building a Database: Design, Tables, and Changes"
+  - id: running
+    title: "Running a Database: Deployment, Monitoring, and Maintenance"
+  - id: security
+    title: Keeping Data Safe
+  - id: continuity
+    title: "When Things Go Wrong: Backup and Recovery"
+  - id: integration
+    title: Moving Data In and Out
+
+lectures:
+  # --- Asking questions ----------------------------------------------------------
+  - id: what-is-a-database
+    unit: querying
+    title: "What Is a Database? Tables, Rows, and Your First Query"
+    question: "A spreadsheet can hold a list of movies. Why would anyone need more than that?"
+    primary: [1.2/crud]
+    previews: [1.1/relational-vs-nonrelational, 1.2/subtypes/dql]
+    acronyms: [DB, DBMS, RDBMS, SQL, CRUD, GUI]
+    dataset: movies
+    lab: "Run, then change, a SELECT on one small table."
+    notes: >
+      Students run a query in the first ten minutes. Vocabulary only as it is needed:
+      table, row, column, value, query, database, DBMS.
+
+  - id: select-and-filter
+    unit: querying
+    title: "Choosing Rows and Columns: SELECT, WHERE, and ORDER BY"
+    question: "How do you ask a table of 1,000 movies for just the ten you want?"
+    primary: [1.2/set-based]
+    reinforces: [1.2/crud]
+    previews: [1.2/subtypes/dql]
+    acronyms: [DQL, ANSI, MySQL, SSMS]
+    dataset: movies
+    lab: "Predict the result, then run it: WHERE with AND, OR, NOT, IN, BETWEEN, LIKE."
+
+  - id: summarizing
+    unit: querying
+    title: "Counting and Summarizing: Aggregates, GROUP BY, and NULL"
+    question: "How many movies came out each year, and what happens to the ones with no year?"
+    kind: support
+    reinforces: [1.2/set-based]
+    dataset: movies
+    lab: "GROUP BY widget: watch rows fall into groups, then collapse to one row each."
+    notes: Owns no exam bullet of its own; it is needed before joins and for DQL as a whole.
+
+  - id: keys-and-joins
+    unit: querying
+    title: "Two Tables, One Answer: Keys and Joins"
+    question: "The movies are in one table and the actors in another. How do they find each other?"
+    primary: [1.2/subtypes/dql/joins, 2.2/documentation/erd]
+    reinforces: [1.2/set-based]
+    acronyms: [UML]
+    dataset: movies
+    lab: "Join widget: match rows by key by hand, then check against the query."
+    notes: Primary and foreign keys, reading a crow's-foot diagram, INNER JOIN, LEFT JOIN.
+
+  - id: subqueries
+    unit: querying
+    title: "Queries Inside Queries: Subqueries and Set Operations"
+    question: "Which movies made more than the average movie?"
+    primary: [1.2/subtypes/dql/nested]
+    reinforces: [1.2/subtypes/dql/joins, 1.2/set-based]
+    dataset: movies
+    lab: "Run the inner query alone, then the whole query."
+
+  - id: window-functions
+    unit: querying
+    title: "Ranking and Running Totals: Window Functions and CTEs"
+    question: "How do you rank each studio's movies without losing any rows?"
+    primary: [1.2/subtypes/dql/windowing]
+    reinforces: [1.2/subtypes/dql/nested]
+    acronyms: [CTE]
+    dataset: movies
+    lab: "GROUP BY beside OVER (PARTITION BY): same data, compare the row counts."
+
+  # --- Building a database ---------------------------------------------------------
+  - id: designing
+    unit: building
+    title: "Designing a Database: Entities, Relationships, and a Data Dictionary"
+    question: "A record store keeps everything in one giant spreadsheet. Where do you start?"
+    primary: [2.2/schema, 2.2/documentation/data-dictionary]
+    reinforces: [2.2/documentation/erd]
+    dataset: record-store
+    lab: "Draw an ERD from a one-paragraph description."
+
+  - id: normalization
+    unit: building
+    title: "One Fact, One Place: Normalization"
+    question: "Why does changing an artist's name mean fixing 40 rows?"
+    primary: [3.3/normalization]
+    reinforces: [2.2/schema/logical, 2.2/documentation/erd]
+    dataset: record-store
+    lab: "Normalization widget: split a messy table through 1NF, 2NF, 3NF."
+
+  - id: creating-tables
+    unit: building
+    title: "Creating Tables: Data Types, Keys, and Constraints"
+    question: "What stops someone from typing 'banana' into a price column?"
+    primary: [1.2/subtypes/ddl, 3.3/management/define, 3.3/management/append-columns,
+              3.3/management/relationships]
+    reinforces: [2.2/schema/physical, 3.3/normalization]
+    acronyms: [DDL, BLOB, ASCII]
+    dataset: record-store
+    lab: "CREATE TABLE, then try to break each constraint."
+
+  - id: changing-data
+    unit: building
+    title: "Changing Data Safely: INSERT, UPDATE, DELETE, and Transactions"
+    question: "The power fails halfway through a bank transfer. Where is the money?"
+    primary: [1.2/subtypes/dml, 1.2/subtypes/tcl, 3.3/management/modify,
+              3.3/management/tables, 2.2/consistency/acid]
+    reinforces: [1.2/crud, 1.2/subtypes/ddl]
+    acronyms: [DML, TCL, ACID]
+    dataset: record-store
+    lab: "BEGIN, change rows, ROLLBACK. Then a two-session widget for isolation levels."
+    notes: >
+      3.3/management/tables is CompTIA's 'Create data tables > Table isolation levels';
+      isolation is taught here with transactions.
+
+  - id: views-and-indexes
+    unit: building
+    title: "Views, Indexes, and Computed Columns"
+    question: "The same query takes 4 seconds on Monday and 4 milliseconds on Tuesday. What changed?"
+    primary: [3.3/management/views, 3.3/management/indexes, 3.3/management/statistics,
+              3.3/computed-columns, 3.2/tuning/index, 3.2/tuning/query]
+    reinforces: [1.2/subtypes/ddl, 1.2/subtypes/dql/joins]
+    dataset: bank
+    lab: "Time a query on a large table, add an index, read the query plan, time it again."
+
+  - id: code-in-the-database
+    unit: building
+    title: "Code Around the Database: Triggers, Procedures, Scripts, and ORMs"
+    question: "Who actually types SQL into a production database? (Almost nobody.)"
+    primary: [1.2/programming, 1.3, 1.4]
+    reinforces: [1.2/subtypes/dml, 3.2/tuning/query]
+    acronyms: [ORM, dbt, CLI, IDE, PHP]
+    dataset: record-store
+    lab: "Write a trigger that logs every price change; read the SQL an ORM generated."
+
+  - id: beyond-relational
+    unit: building
+    title: "Beyond Tables: NoSQL, Data Types, and OLTP vs. OLAP"
+    question: "Where would you store a chat app's messages, a map's roads, or a year of thermostat readings?"
+    primary: [1.1, 2.2/consistency/base, 2.2/oltp-olap]
+    reinforces: [2.2/consistency/acid]
+    acronyms: [NoSQL, BASE, OLTP, OLAP, JSON]
+    lab: "The same data as a table, a document, a key-value pair, and a graph."
+
+  # --- Running a database ------------------------------------------------------------
+  - id: planning-a-deployment
+    unit: running
+    title: "Planning a Deployment: Requirements, Service Levels, and the Cloud"
+    question: "A clinic wants a patient database by June. What do you need to know first?"
+    primary: [2.1/requirements, 2.1/phases, 2.1/objectives]
+    acronyms: [SLA, KPI, IaaS, PaaS, SaaS, DBaaS, SSD, DAS, NAS, SAN, CRM]
+    lab: "Sizing calculator: rows, bytes per row, growth rate, and years."
+
+  - id: connectivity
+    unit: running
+    title: "Connecting to a Database: Clients, Servers, Ports, and Firewalls"
+    question: "The database is running, but the app says 'connection refused'. Why?"
+    primary: [2.3]
+    reinforces: [2.1/requirements/specs/storage/location]
+    acronyms: [DNS, IP, TCP/IP, DHCP, LAN, VLAN, VXLAN, VPC, VPN, URL, HTTP, HTTPS]
+    lab: "Trace a connection: name lookup, firewall rule, port, load balancer."
+
+  - id: monitoring
+    unit: running
+    title: "Is It Healthy? Monitoring, Alerts, and Logs"
+    question: "How would you know your database was about to run out of disk before it did?"
+    primary: [3.1, 3.2/log-review, 3.2/integrity, 3.2/tuning/transactions]
+    reinforces: [3.2/tuning/query, 2.1/requirements/sla]
+    acronyms: [CPU, RAM, OS, I/O, IOPS]
+    dataset: server-logs
+    lab: "Query a log table to find the failed logins and the slowest query."
+
+  - id: testing-and-change
+    unit: running
+    title: "Changing a Live Database: Testing, Patching, and Change Management"
+    question: "You need to add a column to a table 500 people are using right now. How?"
+    primary: [2.1/testing, 2.1/validation, 3.2/patching, 3.2/partitioning, 3.2/change, 2.2/sop]
+    reinforces: [3.3/management/append-columns, 3.3/management/indexes,
+                 3.3/management/relationships]
+    acronyms: [CI/CD, SOP]
+    lab: "Run validation queries after a migration: orphaned rows, bad values, missing index."
+
+  # --- Keeping data safe -------------------------------------------------------------
+  - id: access-control
+    unit: security
+    title: "Who Gets In, and What Can They Do? Authentication and Authorization"
+    question: "Should the intern's account be able to delete the customers table?"
+    primary: [4.3]
+    acronyms: [DCL, ACL, DAC, MAC, ABAC, 2FA, MFA, SSO, SPN, IAM, LDAP, SSL, TLS]
+    lab: "Roles widget: grant and revoke privileges, then try queries as each role."
+
+  - id: protecting-data
+    unit: security
+    title: "Protecting the Data Itself: Encryption, Masking, and Audits"
+    question: "If someone steals the hard drive, what can they read?"
+    primary: [4.1]
+    reinforces: [3.3/management/views, 4.3/ssl-certificates]
+    acronyms: [AES, TDE, BYOK, KYOK, CMK, DEK, KEK, KMS, HSM]
+    lab: "Build a masked view of a patients table; find the passwords stored in plain text."
+
+  - id: attacks-and-defenses
+    unit: security
+    title: "Attacks and Defenses: SQL Injection, Zero Trust, and Patching"
+    question: "How can typing into a login box delete a table?"
+    primary: [4.4]
+    reinforces: [2.3/networking/client-server/firewall, 3.2/patching, 4.1/code-auditing/sql]
+    acronyms: [ZTA, DoS]
+    lab: "SQL injection: break a practice login form, then fix it with a parameterized query."
+
+  - id: governance
+    unit: security
+    title: "Rules About Data: Privacy, Retention, and Compliance"
+    question: "A customer in Germany asks you to delete everything you know about them. Must you?"
+    primary: [4.2]
+    reinforces: [4.1/protection]
+    acronyms: [DLP, PII, PHI, PCI DSS, GDPR]
+    lab: "Classify the columns of a table: public, internal, PII, PHI, card data."
+
+  # --- When things go wrong ----------------------------------------------------------
+  - id: backup-and-restore
+    unit: continuity
+    title: "Backups You Can Actually Restore"
+    question: "Someone ran DELETE without a WHERE at 2 p.m. Last night's backup exists. Now what?"
+    primary: [5.1]
+    reinforces: [3.1/alerts/backup, 1.2/subtypes/dml]
+    lab: "Dump a database, damage it, restore it, and check the hash. Then a full/incremental/differential planner."
+
+  - id: disaster-recovery
+    unit: continuity
+    title: "Staying Up: Disaster Recovery and High Availability"
+    question: "The data center floods. How much data can you afford to lose, and how long can you be down?"
+    primary: [5.2, 5.3]
+    reinforces: [5.1, 2.3/networking/client-server/multizone, 1.2/subtypes/tcl]
+    acronyms: [DR, COOP, SSP, SDD, RPO, RTO, HA, MZR]
+    lab: "RPO/RTO calculator: pick a backup schedule and a failure time; see what is lost."
+
+  # --- Moving data in and out ---------------------------------------------------------
+  - id: data-acquisition
+    unit: integration
+    title: "Getting Data In: Files, APIs, and Pipelines"
+    question: "The data you need is in a spreadsheet, a web page, and another company's system. How do you load it?"
+    primary: [6.1]
+    reinforces: [1.1/data-types, 1.1/nosql/document, 4.2/pii-phi]
+    acronyms: [ETL, ELT, ODBC, JDBC, FTP, SFTP, MFT, NFS, SSH, RPC, SOAP, REST, API, XML, CSV,
+               CDC, DLK]
+    dataset: clinic-files
+    lab: "Load a CSV and a JSON file into tables; clean them with SQL."
+
+  - id: integration-troubleshooting-and-ai
+    unit: integration
+    title: "When the Import Fails, and Where AI Fits"
+    question: "The file loaded without an error, but every name with an accent is garbage. What happened?"
+    primary: [6.2, 6.3]
+    reinforces: [6.1/formats, 4.1/encryption/at-rest]
+    acronyms: [ML, LLM, RAG, RPA, MCP]
+    dataset: clinic-files
+    lab: "Five broken imports: wrong encoding, schema mismatch, bad date format, timeout, missing permission."
