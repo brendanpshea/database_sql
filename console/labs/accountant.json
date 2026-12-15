@@ -1,0 +1,27 @@
+{
+  "title": "Read-only access for the accountant",
+  "intro": "dana is an outside accountant who needs the shop's sales figures once a year. dana must not see who the customers are.",
+  "setup": "accountant.setup.sql",
+  "panels": [
+    "roles"
+  ],
+  "start": {
+    "role": "dana",
+    "try": "SELECT sale_id, sale_date, payment\nFROM sales LIMIT 3;"
+  },
+  "tasks": [
+    {
+      "text": "There is a group named reports that cannot log in.",
+      "check": "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'reports' AND NOT rolcanlogin)"
+    },
+    {
+      "text": "reports can read sales, sale_items and products. It cannot read any other table, and cannot change any table.",
+      "check": "SELECT NOT EXISTS (SELECT 1 FROM pg_class c, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace AND has_table_privilege('reports', c.oid, p) <> (p = 'SELECT' AND c.relname IN ('sales','sale_items','products')))"
+    },
+    {
+      "text": "dana gets everything through reports: dana is a member, and has no privileges of their own.",
+      "check": "SELECT pg_has_role('dana', 'reports', 'MEMBER') AND NOT EXISTS (SELECT 1 FROM pg_class c, aclexplode(c.relacl) a WHERE c.relnamespace = 'public'::regnamespace AND a.grantee = 'dana'::regrole)"
+    }
+  ],
+  "done": "All three done. Run a query on customers as dana: the database refuses it."
+}

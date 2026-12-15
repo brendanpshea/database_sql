@@ -26,6 +26,8 @@ project:
     - data/empty/empty.sql
     - data/records/staff.sql          # the shop's staff as roles, for the practice console
     - console/index.html              # the practice console on its own page
+    - console/labs/*.json             # its labs, and the SQL each starts with
+    - console/labs/*.setup.sql
     - theme/console/*                 # ... which loads these two directly
     - theme/sql/*
     - archive/_static/games/*.html    # activities the archived first edition links to

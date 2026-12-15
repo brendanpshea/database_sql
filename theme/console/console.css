@@ -184,7 +184,10 @@
 .db-console .con-try-output .sql-table-wrap { max-height: 9em; }
 .db-console .con-ran-as { color: var(--con-muted); font-size: 0.85em; }
 
-.db-console .con-tasks { margin-bottom: 0.9em; padding: 0.5em 0.9em; border-radius: 6px; background: var(--con-raised); }
+.db-console .con-lab { margin-bottom: 0.9em; }
+.db-console .con-lab select { max-width: 100%; }
+.db-console .con-lab-intro { margin: 0.5em 0; max-width: 60em; }
+.db-console .con-tasks { margin-top: 0.5em; padding: 0.5em 0.9em; border-radius: 6px; background: var(--con-raised); }
 .db-console .con-tasks:empty { display: none; }
 .db-console .con-tasklist { margin: 0.3em 0; padding-left: 1.4em; }
 .db-console .con-tasklist li { margin: 0.25em 0; }

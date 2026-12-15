@@ -1,0 +1,16 @@
+{
+  "title": "Four days at the shop",
+  "intro": "One of these days is ordinary. On the others something is going wrong. For each day, read the charts and the log, decide what is happening, and check.",
+  "panels": [
+    "monitoring"
+  ],
+  "monitoring": {
+    "days": [
+      "normal",
+      "slow",
+      "leak",
+      "disk"
+    ],
+    "diagnose": true
+  }
+}

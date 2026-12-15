@@ -21,21 +21,21 @@ Two kinds of panel, and each one says which it is:
 
 alex is the shop's intern. Clear a box in the `customers` row, and read the SQL it ran.
 
-::: {.console panel="roles" role="alex" tables="customers,sales,products"}
+::: {.console panel="roles" role="alex" lab="intern-access" tables="customers,sales,products"}
 :::
 
 ## The database enforces it
 
 First run this as alex. Then clear `DELETE` on `customers` and run it again.
 
-::: {.console panel="roles" role="alex" tables="customers,products" try="DELETE FROM customers WHERE customer_id = 30;"}
+::: {.console panel="roles" role="alex" lab="intern-access" tables="customers,products" try="DELETE FROM customers WHERE customer_id = 30;"}
 :::
 
 ## A group holds privileges for its members
 
 priya has no boxes checked. Where do priya's privileges come from? Take priya out of `clerks` and look again.
 
-::: {.console panel="roles" role="priya" tables="products,customers,sales,sale_items"}
+::: {.console panel="roles" role="priya" lab="intern-access" tables="products,customers,sales,sale_items"}
 :::
 
 ## The same thing, typed
@@ -71,7 +71,9 @@ The connections line shows that something is wrong. The log shows what.
 
 ## For labs: the whole console
 
-- [Open the console](index.html)
-- **Roles and privileges**: four tasks, each checked against the database after every click.
-- **Monitoring**: four days at the shop. Decide what is going wrong on each, and check.
-- Connections, backups and availability are planned, not built.
+The console is the tool. A lab is a small file that says who is at the shop, what is wrong, and what to do.
+
+- [Free play](index.html): the shop's ordinary staff, no tasks.
+- [Lab: the intern has too much access](index.html?lab=intern-access)
+- [Lab: read-only access for the accountant](index.html?lab=accountant) (the same console, different people)
+- [Lab: four days at the shop](index.html?lab=four-days) (monitoring)

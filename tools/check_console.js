@@ -1,8 +1,9 @@
 // Use the practice console (theme/console/console.js) in a real browser, the way a
 // student would, and report what breaks.
-//   1. console/index.html: do the roles lab by clicking and typing, and expect all four
-//      tasks to end up done; run a query as alex and expect it to be refused; then pick
-//      the right cause for each day in Monitoring and expect "Correct".
+//   1. console/index.html: free play has no tasks. With ?lab=intern-access, do the lab by
+//      clicking and typing, and expect all four tasks to end up done; run a query as alex
+//      and expect it to be refused. A second roles lab loads with other people in it.
+//      With ?lab=four-days, pick the right cause for each day and expect "Correct".
 //   2. console/demo.html: every slide with a console panel must load it and fit 1280x720.
 //   quarto render && node tools/check_console.js [--shots DIR]
 // Needs Playwright with Chromium. Exit code 1 if anything is wrong.
@@ -36,11 +37,38 @@ server.listen(0, async () => {
   const shot = async (name) => { if (shots) { await page.waitForTimeout(200); await page.screenshot({ path: path.join(shots, name + ".png"), fullPage: true }); } };
 
   // --- 1. The whole console ---
-  console.log("console/index.html: roles");
-  await page.goto(base + "/console/index.html");
-  await page.waitForFunction(() => document.querySelector(".con-roles .con-matrix"), null, { timeout: 60000 });
+  const open = async (query) => {
+    await page.goto(base + "/console/index.html" + query);
+    await page.locator(".con-shell").waitFor();
+  };
   const roles = page.locator(".con-roles");
-  const done = () => roles.locator(".con-tasklist li.con-done").count();
+  const done = () => page.locator(".con-tasklist li.con-done").count();
+  const tasks = () => page.locator(".con-tasklist li").count();
+
+  console.log("console/index.html: free play");
+  await open("");
+  await roles.locator(".con-matrix").waitFor({ timeout: 60000 });
+  expect(await tasks() === 0, "free play has no tasks");
+  expect(await roles.locator('[data-key^="grant:"]:checked').count() === 0, "in free play the first person shown (alex) has nothing granted");
+  expect(await page.locator("[data-section]").count() === 2, "free play shows both sections");
+  await page.locator('[data-section="monitoring"]').click();
+  expect(await page.locator(".con-diagnose").count() === 0, "free play monitoring names its days and asks no question");
+  expect((await page.locator(".con-monitor select option").first().innerText()) === "An ordinary day", "the days are named");
+
+  console.log("console/index.html?lab=accountant");
+  await open("?lab=accountant");
+  await page.locator(".con-tasklist").waitFor({ timeout: 60000 });
+  expect(await tasks() === 3 && await done() === 0, "the accountant lab has three tasks, none done");
+  expect(await roles.locator(".con-detail h3", { hasText: "dana" }).count() === 1, "it starts on dana, who is not in the other lab");
+  await shot("lab-accountant");
+
+  await open("?lab=nonsense");
+  expect(/no lab named/.test(await page.locator(".con-lab .con-problem").innerText()), "an unknown lab says so and falls back to free play");
+
+  console.log("console/index.html?lab=intern-access");
+  await open("?lab=intern-access");
+  await page.locator(".con-tasklist").waitFor({ timeout: 60000 });
+  await roles.locator(".con-matrix").waitFor();
   const grant = (table, priv) => roles.locator(`[data-key="grant:${table}:${priv}"]`);
   await shot("roles-start");
   expect(await done() === 0, "no task is done at the start");
@@ -94,8 +122,9 @@ server.listen(0, async () => {
   expect(await done() === 0, "Reset puts everything back");
   expect(/1 row affected/.test(await runAs("UPDATE products SET price = 1 WHERE product_id = 55;")), "after the reset alex can change a price again");
 
-  console.log("console/index.html: monitoring");
-  await page.locator('[data-section="monitoring"]').click();
+  console.log("console/index.html?lab=four-days");
+  await open("?lab=four-days");
+  expect((await page.locator(".con-monitor select option").first().innerText()) === "Day 1", "in the lab the days are numbered, not named");
   const monitor = page.locator(".con-monitor");
   const answers = { normal: "nothing", slow: "slow", leak: "leak", disk: "disk" };
   for (const scenario of Object.keys(answers)) {

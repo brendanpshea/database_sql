@@ -56,10 +56,13 @@ compares the student's result with the solution's.
 Units 3 to 5 are about work that is mostly done by clicking in an admin console. `console/`
 is a small one for the record store, built for those lectures:
 
-- `console/index.html` is the whole console, for labs. `console/demo.qmd` is a short deck
-  that shows single panels on slides: `::: {.console panel="roles" role="alex"}`.
+- `console/index.html` is the whole console. On its own it is free play; with
+  `?lab=<id>` it opens a lab. `console/demo.qmd` is a short deck that shows single
+  panels on slides: `::: {.console panel="roles" role="alex"}`.
+- The console is only the tool. A lab is a data file in `console/labs/`: setup SQL, and
+  tasks whose checks are SQL queries. `console/labs/README.md` says how to add one.
 - **Roles and privileges** is real. It runs on the same in-browser PostgreSQL as the SQL
-  runner, with the shop's staff from `data/records/staff.sql`. Every click shows the SQL
+  runner, with the shop's ordinary staff from `data/records/staff.sql`. Every click shows the SQL
   it ran.
 - **Monitoring** is simulated: four made-up days, with alert rules and a disk forecast
   computed from them. The panel says so.

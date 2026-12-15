@@ -2,9 +2,9 @@
 -- (console/, theme/console/console.js) runs this after records.sql, and again on every
 -- reset, so it starts by removing every role that is there.
 --
--- Two group roles hold the privileges; people get them by being members. alex, the
--- intern, is the exception and the problem to fix: someone in a hurry granted alex
--- everything, directly.
+-- This is the shop on an ordinary day. Two group roles hold the privileges; people get
+-- them by being members. alex, the new intern, has not been given anything yet. A lab
+-- (console/labs/) starts from here and adds its own setup.
 
 DO $$
 DECLARE r text;
@@ -33,6 +33,4 @@ CREATE ROLE maya LOGIN;   GRANT managers TO maya;     -- the owner
 CREATE ROLE priya LOGIN;  GRANT clerks TO priya;
 CREATE ROLE sam LOGIN;    GRANT clerks TO sam;
 
-CREATE ROLE alex LOGIN;                                -- the intern
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON artists, albums, products, customers, sales, sale_items TO alex;
+CREATE ROLE alex LOGIN;                                -- the intern: nothing yet

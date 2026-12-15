@@ -2,8 +2,18 @@
 // lectures on running and securing a database. Admins do most of that work by clicking in
 // a console, not by typing SQL, so students get a console to click in.
 //
-//   console/index.html                              the whole console, for labs
-//   ::: {.console panel="roles" role="alex"}        one panel on a slide
+// The console is only the tool. What is in it to work on comes from somewhere else:
+//   data/records/staff.sql          the shop's ordinary staff, as roles
+//   console/labs/<id>.json          a LAB: a title, setup SQL that changes the starting
+//                                   state (console/labs/<id>.setup.sql), tasks, and which
+//                                   panels and monitoring days to show. A task's check is
+//                                   a SQL query that returns true when the task is done,
+//                                   so a new lab is a data file: no code changes here.
+//                                   console/labs/README.md says how to write one.
+//
+//   console/index.html                              the whole console: free play
+//   console/index.html?lab=intern-access            the whole console, with that lab
+//   ::: {.console panel="roles" role="alex" lab="intern-access"}       one panel on a slide
 //   ::: {.console panel="monitoring" scenario="disk" metrics="disk,cpu"}
 //
 // Two kinds of panel, and each says which it is:
@@ -15,7 +25,7 @@
 //               alert rules, the alerts they raise, and the forecast are computed from
 //               those numbers; nothing is measured.
 //
-// The logic with no browser in it (the SQL a click produces, the lab tasks, the simulated
+// The logic with no browser in it (the SQL a click produces, the simulated
 // day, the alert rules) is plain functions, exported for tests/console.test.js.
 
 (function () {
@@ -61,37 +71,6 @@
     return role ? role.memberOf.filter((group) => has(state.effective, group, table, privilege)) : [];
   }
 
-  // The lab: four things to put right. Each is checked against what the database says.
-  const TASKS = [
-    {
-      text: "alex, the intern, can read tables but cannot add, change or remove rows in any of them.",
-      done: (s) => s.roles.some((r) => r.name === "alex") &&
-        s.tables.every((t) => ["INSERT", "UPDATE", "DELETE"].every((p) => !has(s.effective, "alex", t, p))),
-    },
-    {
-      text: "There is a group named interns. It cannot log in. It can read artists, albums and products, and nothing else.",
-      done: (s) => {
-        const group = s.roles.find((r) => r.name === "interns");
-        if (!group || group.login) return false;
-        const readable = ["artists", "albums", "products"];
-        return s.tables.every((t) => PRIVILEGES.every((p) =>
-          has(s.effective, "interns", t, p.key) === (p.key === "SELECT" && readable.includes(t))));
-      },
-    },
-    {
-      text: "alex is a member of interns, and has no privileges of their own.",
-      done: (s) => {
-        const alex = s.roles.find((r) => r.name === "alex");
-        return !!alex && alex.memberOf.includes("interns") &&
-          s.tables.every((t) => PRIVILEGES.every((p) => !has(s.direct, "alex", t, p.key)));
-      },
-    },
-    {
-      text: "sam has left the shop: the role sam is gone.",
-      done: (s) => !s.roles.some((r) => r.name === "sam"),
-    },
-  ];
-
   // === Monitoring: pure logic ==========================================================
 
   const POINTS = 288, MINUTES = 5;                   // one day, a reading every 5 minutes
@@ -102,10 +81,10 @@
     qtime: { name: "Average query time", unit: " ms", max: null, threshold: 500 },
   };
   const SCENARIOS = {
-    normal: { label: "Day 1", cause: "nothing" },
-    slow:   { label: "Day 2", cause: "slow" },
-    leak:   { label: "Day 3", cause: "leak" },
-    disk:   { label: "Day 4", cause: "disk" },
+    normal: { name: "An ordinary day", cause: "nothing" },
+    slow:   { name: "A slow query", cause: "slow" },
+    leak:   { name: "Connections that never close", cause: "leak" },
+    disk:   { name: "The disk filling up", cause: "disk" },
   };
   const CAUSES = [
     { key: "nothing", text: "Nothing is wrong. This is an ordinary day.",
@@ -213,7 +192,7 @@
     return { perHour: round1(perHour), hoursLeft: perHour > 0.1 ? round1((100 - last) / perHour) : null };
   }
 
-  const logic = { PRIVILEGES, TASKS, METRICS, SCENARIOS, CAUSES, privilegeSQL, membershipSQL, createRoleSQL,
+  const logic = { PRIVILEGES, METRICS, SCENARIOS, CAUSES, privilegeSQL, membershipSQL, createRoleSQL,
     dropRoleSQL, roleNameProblem, via, simulate, alertsFor, diskForecast, timeLabel };
   if (typeof module !== "undefined" && module.exports) { module.exports = logic; return; }
 
@@ -254,19 +233,58 @@
 
   // --- The roles panel -----------------------------------------------------------------
 
+  // A lab file, loaded once: console/labs/<id>.json, plus the text of its setup SQL.
+  const labs = {};
+  function loadLab(root, id) {
+    if (!id) return Promise.resolve(null);
+    if (!labs[id]) {
+      labs[id] = (async () => {
+        const file = /^[a-z0-9-]+$/.test(id) ? await fetch(`${root}console/labs/${id}.json`) : null;
+        if (!file || !file.ok) throw new Error(`There is no lab named “${id}”.`);
+        const lab = await file.json();
+        lab.id = id;
+        lab.setupSQL = "";
+        if (lab.setup) {
+          const setup = await fetch(`${root}console/labs/${lab.setup}`);
+          if (!setup.ok) throw new Error(`Couldn't load the setup for the lab “${id}”.`);
+          lab.setupSQL = await setup.text();
+        }
+        return lab;
+      })();
+    }
+    return labs[id];
+  }
+
+  // After every seed and reset: the shop's ordinary staff, then the lab's own setup. One
+  // page has one database, so it has one lab: the first one asked for.
   let staffHook = false;
-  function useStaff(root) {                          // add the shop's staff after every seed
+  function useStaff(root, labId) {
     if (staffHook) return;
     staffHook = true;
-    let text = null;
+    let staff = null;
     SQL.onSeed(DB, async (pg) => {
-      if (text === null) {
+      if (staff === null) {
         const response = await fetch(root + "data/records/staff.sql");
         if (!response.ok) throw new Error("Couldn't load the shop's staff.");
-        text = await response.text();
+        staff = await response.text();
       }
-      await pg.exec(text);
+      await pg.exec(staff);
+      const lab = await loadLab(root, labId);
+      if (lab && lab.setupSQL) await pg.exec(lab.setupSQL);
     });
+  }
+
+  // Which of a lab's tasks are done: each check is a query whose one value is true when
+  // it is. A check that fails (it names a role that is gone, say) counts as not done.
+  async function checkTasks(pg, tasks) {
+    const done = [];
+    for (const task of tasks) {
+      try {
+        const row = (await pg.query(task.check)).rows[0];
+        done.push(!!row && Object.values(row)[0] === true);
+      } catch (error) { done.push(false); }
+    }
+    return done;
   }
 
   async function readState(pg) {
@@ -302,9 +320,9 @@
     return state;
   }
 
-  // options: { root, full, role, tables: [names] or null, try: starting query or "" }
+  // options: { root, lab: id or "", full, role, tables: [names] or null, try: starting query or "" }
   function rolesPanel(box, options) {
-    useStaff(options.root);
+    useStaff(options.root, options.lab);
     let pg = null, state = null, selected = options.role || null;
     const ran = [];                                  // [{ sql, error }] everything the console ran
 
@@ -316,13 +334,12 @@
     const detail = el("div", "con-detail");
     const logBox = el("div", "con-log");
     const tryBox = el("div", "con-try");
-    const taskBox = el("div", "con-tasks");
     const main = el("div", "con-main");
     main.append(detail, tryBox, logBox);
     const body = el("div", "con-body");
     body.append(roleList, main);
     // A div, not a section: reveal.js takes a section inside a slide for another slide.
-    if (options.full) panel.append(note, taskBox);
+    if (options.full) panel.append(note);
     panel.append(status, body);
     box.append(panel);
 
@@ -502,22 +519,6 @@
       pre.scrollTop = pre.scrollHeight;
     }
 
-    function renderTasks() {
-      taskBox.textContent = "";
-      taskBox.append(el("h4", null, "Lab: put the shop's access right"));
-      const list = el("ol", "con-tasklist");
-      let left = 0;
-      TASKS.forEach((task) => {
-        const ok = task.done(state);
-        if (!ok) left++;
-        const li = el("li", ok ? "con-done" : null);
-        li.append(el("span", "con-mark", ok ? "✓ Done" : "To do"), " " + task.text);
-        list.append(li);
-      });
-      taskBox.append(list, el("p", "con-hint", left ? `${left} of ${TASKS.length} left. Each is checked against the database after every change.`
-        : "All four done. Run a query as alex to see the difference."));
-    }
-
     function render() {
       const focusKey = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.dataset.key : null;
       if (!state.roles.some((r) => r.name === selected)) selected = (state.roles.find((r) => r.login) || state.roles[0] || {}).name || null;
@@ -526,10 +527,9 @@
       renderRoleList();
       renderDetail();
       renderLog();
-      if (options.full) renderTasks();
       tryButton.textContent = selected ? `Run as ${selected}` : "Run as …";
       if (focusKey) { const again = panel.querySelector(`[data-key="${focusKey}"]`); if (again) again.focus(); }
-      panel.dispatchEvent(new CustomEvent("con-rendered", { bubbles: true }));
+      document.dispatchEvent(new CustomEvent("console-changed"));   // a lab re-checks its tasks
     }
 
     async function refresh() { state = await readState(pg); render(); }
@@ -641,7 +641,7 @@
     return { node: wrap, setCross, setThreshold(n) { limit = n; draw(); setCross(at); } };
   }
 
-  // options: { full, scenario, metrics: [keys], log: bool, diagnose: bool }
+  // options: { full, scenario, days: [scenario keys] (full only), metrics: [keys], log: bool, diagnose: bool }
   function monitoringPanel(box, options) {
     let scenario = options.scenario || "normal";
     const thresholds = {};
@@ -672,13 +672,14 @@
     if (options.full) {
       const label = el("label", "con-check", "Day: ");
       const select = el("select");
-      Object.keys(SCENARIOS).forEach((key) => {
-        const option = el("option", null, SCENARIOS[key].label); option.value = key; select.append(option);
+      // In a lab that asks what is wrong, the days are numbered, not named.
+      options.days.forEach((key, i) => {
+        const option = el("option", null, options.diagnose ? "Day " + (i + 1) : SCENARIOS[key].name); option.value = key; select.append(option);
       });
       select.value = scenario;
       select.addEventListener("change", () => { scenario = select.value; load(); });
       label.append(select);
-      top.append(label, el("span", "con-hint", "Four days at the shop. One is ordinary; on the others something is going wrong."));
+      top.append(label, el("span", "con-hint", options.diagnose ? "For each day, decide what is happening." : "Each day shows one situation at the shop."));
     }
 
     function renderRules() {
@@ -809,41 +810,92 @@
 
   // --- The whole console (console/index.html) ------------------------------------------
 
-  function fullConsole(box, root) {
-    const shell = el("div", "con-shell");
-    const nav = el("nav", "con-nav");
-    nav.setAttribute("aria-label", "Console sections");
-    const stage = el("div", "con-stage");
+  async function fullConsole(box, root) {
+    const labId = new URLSearchParams(location.search).get("lab") || "";
+    let lab = null, problem = "", listed = [];
+    try { lab = await loadLab(root, labId); } catch (error) { problem = error.message; }
+    try { listed = await (await fetch(root + "console/labs/index.json")).json(); } catch (error) { listed = []; }
+    useStaff(root, lab ? labId : "");
+
     const sections = [
       { key: "roles", text: "Roles and privileges" },
       { key: "monitoring", text: "Monitoring" },
       { key: "", text: "Connections", planned: true },
       { key: "", text: "Backups", planned: true },
       { key: "", text: "Availability", planned: true },
-    ];
+    ].filter((section) => !lab || !lab.panels || lab.panels.includes(section.key));
+    const shell = el("div", "con-shell");
+    const nav = el("nav", "con-nav");
+    nav.setAttribute("aria-label", "Console sections");
+    const stage = el("div", "con-stage");
     const views = {};
     sections.forEach((section) => {
       const b = button("con-navitem", section.text, () => show(section.key));
       if (section.planned) { b.disabled = true; b.append(el("span", "con-tag", "planned")); }
-      else b.dataset.section = section.key;
+      else { b.dataset.section = section.key; views[section.key] = el("div", "db-console-view"); }
       nav.append(b);
     });
-    views.roles = el("div", "db-console-view");
-    views.monitoring = el("div", "db-console-view");
-    stage.append(views.roles, views.monitoring);
+
+    // What you are here to do: free play, or a lab with its tasks.
+    const labBar = el("div", "con-lab");
+    const pick = el("select");
+    pick.setAttribute("aria-label", "Free play, or a lab");
+    [{ id: "", title: "Free play: no tasks" }].concat(listed).forEach((entry) => {
+      const option = el("option", null, entry.id ? "Lab: " + entry.title : entry.title); option.value = entry.id; pick.append(option);
+    });
+    pick.value = lab ? labId : "";
+    pick.addEventListener("change", () => { location.href = location.pathname + (pick.value ? "?lab=" + pick.value : ""); });
+    const taskBox = el("div", "con-tasks");
+    labBar.append(pick);
+    if (problem) labBar.append(el("p", "con-problem", problem + " This is free play instead."));
+    if (lab && lab.intro) labBar.append(el("p", "con-lab-intro", lab.intro));
+    labBar.append(taskBox);
+    stage.append(labBar);
+    Object.keys(views).forEach((key) => stage.append(views[key]));
     shell.append(nav, stage);
     box.append(shell);
-    rolesPanel(views.roles, { root, full: true, role: "alex", tables: null, try: "" });
-    monitoringPanel(views.monitoring, { full: true, scenario: "normal", metrics: ["cpu", "conns", "disk", "qtime"], log: true, diagnose: true });
+
+    const tasks = (lab && lab.tasks) || [];
+    async function renderTasks() {
+      const { pg } = await SQL.database(DB, root);
+      const done = await checkTasks(pg, tasks);
+      taskBox.textContent = "";
+      const list = el("ol", "con-tasklist");
+      tasks.forEach((task, i) => {
+        const li = el("li", done[i] ? "con-done" : null);
+        li.append(el("span", "con-mark", done[i] ? "✓ Done" : "To do"), " " + task.text);
+        list.append(li);
+      });
+      const left = done.filter((d) => !d).length;
+      taskBox.append(el("h4", null, "Tasks"), list, el("p", "con-hint", left
+        ? `${left} of ${tasks.length} left. Each is checked against the database after every change.`
+        : (lab.done || "All done.")));
+    }
+    if (tasks.length) {
+      let queued = Promise.resolve();
+      const again = () => { queued = queued.then(renderTasks).catch(() => {}); };
+      document.addEventListener("console-changed", again);
+      again();
+    }
+
+    const start = (lab && lab.start) || {};
+    if (views.roles) rolesPanel(views.roles, { root, lab: lab ? labId : "", full: true, role: start.role, tables: null, try: start.try || "" });
+    if (views.monitoring) {
+      const monitoring = (lab && lab.monitoring) || {};
+      const days = monitoring.days || Object.keys(SCENARIOS);
+      monitoringPanel(views.monitoring, { full: true, scenario: days[0], days, metrics: ["cpu", "conns", "disk", "qtime"],
+        log: true, diagnose: !!monitoring.diagnose });
+    }
     function show(key) {
       Object.keys(views).forEach((k) => { views[k].hidden = k !== key; });
       nav.querySelectorAll("[data-section]").forEach((b) => {
         b.classList.toggle("con-selected", b.dataset.section === key);
         b.setAttribute("aria-current", b.dataset.section === key ? "page" : "false");
       });
-      if (location.hash.slice(1) !== key) history.replaceState(null, "", "#" + key);
+      if (location.hash.slice(1) !== key) history.replaceState(null, "", location.pathname + location.search + "#" + key);
     }
-    show(location.hash === "#monitoring" ? "monitoring" : "roles");
+    const first = Object.keys(views)[0];
+    show(views[location.hash.slice(1)] ? location.hash.slice(1) : first);
   }
 
   function start() {
@@ -854,7 +906,7 @@
       else if (d.panel === "monitoring") {
         monitoringPanel(box, { full: false, scenario: d.scenario, metrics: list(d.metrics) || ["cpu", "conns", "disk", "qtime"],
           log: d.log === "true", diagnose: d.diagnose === "true" });
-      } else rolesPanel(box, { root, full: false, role: d.role, tables: list(d.tables), try: d.try || "" });
+      } else rolesPanel(box, { root, lab: d.lab || "", full: false, role: d.role, tables: list(d.tables), try: d.try || "" });
     });
   }
 

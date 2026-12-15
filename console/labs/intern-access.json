@@ -1,0 +1,30 @@
+{
+  "title": "The intern has too much access",
+  "intro": "Someone in a hurry gave alex, the intern, every privilege on every table. Put the shop's access right.",
+  "setup": "intern-access.setup.sql",
+  "panels": [
+    "roles"
+  ],
+  "start": {
+    "role": "alex"
+  },
+  "tasks": [
+    {
+      "text": "alex can read tables but cannot add, change or remove rows in any of them.",
+      "check": "SELECT has_table_privilege('alex', 'albums', 'SELECT') AND NOT EXISTS (SELECT 1 FROM pg_class c, unnest(ARRAY['INSERT','UPDATE','DELETE']) p WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace AND has_table_privilege('alex', c.oid, p))"
+    },
+    {
+      "text": "There is a group named interns. It cannot log in. It can read artists, albums and products, and nothing else.",
+      "check": "SELECT NOT r.rolcanlogin AND NOT EXISTS (SELECT 1 FROM pg_class c, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace AND has_table_privilege(r.oid, c.oid, p) <> (p = 'SELECT' AND c.relname IN ('artists','albums','products'))) FROM pg_roles r WHERE r.rolname = 'interns'"
+    },
+    {
+      "text": "alex is a member of interns, and has no privileges of their own.",
+      "check": "SELECT pg_has_role('alex', 'interns', 'MEMBER') AND NOT EXISTS (SELECT 1 FROM pg_class c, aclexplode(c.relacl) a WHERE c.relnamespace = 'public'::regnamespace AND a.grantee = 'alex'::regrole)"
+    },
+    {
+      "text": "sam has left the shop: the role sam is gone.",
+      "check": "SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sam')"
+    }
+  ],
+  "done": "All four done. Run a query as alex to see the difference."
+}

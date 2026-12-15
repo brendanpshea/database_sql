@@ -1,5 +1,5 @@
-// The practice console's logic (theme/console/console.js): the SQL a click produces, the
-// lab tasks, and the simulated monitoring day. tools/check_console.js tests the rest in a
+// The practice console's logic (theme/console/console.js): the SQL a click produces and
+// the simulated monitoring day. tests/labs.test.js tests the labs. tools/check_console.js tests the rest in a
 // browser.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -21,35 +21,6 @@ test("a role name that would need quoting, or is taken, is refused with a reason
   assert.match(c.roleNameProblem("x; DROP TABLE sales", []), /lowercase/);
   assert.match(c.roleNameProblem("pg_monitor", []), /reserved/);
   assert.match(c.roleNameProblem("alex", ["alex"]), /already/);
-});
-
-// A state like the one the console reads from the database.
-function state(roles, grants) {
-  const s = { roles, tables: ["artists", "albums", "products", "customers"], direct: new Set(), effective: new Set() };
-  grants.forEach(([role, table, privilege, how]) => {
-    s.effective.add(`${role}|${table}|${privilege}`);
-    if (how !== "inherited") s.direct.add(`${role}|${table}|${privilege}`);
-  });
-  return s;
-}
-
-test("the lab tasks are judged from the state of the database", () => {
-  const start = state(
-    [{ name: "alex", login: true, memberOf: [] }, { name: "sam", login: true, memberOf: [] }],
-    [["alex", "customers", "SELECT"], ["alex", "customers", "DELETE"]]);
-  assert.deepEqual(c.TASKS.map((t) => t.done(start)), [false, false, false, false]);
-
-  const read = ["artists", "albums", "products"];
-  const fixed = state(
-    [{ name: "alex", login: true, memberOf: ["interns"] }, { name: "interns", login: false, memberOf: [] }],
-    [...read.map((t) => ["interns", t, "SELECT"]), ...read.map((t) => ["alex", t, "SELECT", "inherited"])]);
-  assert.deepEqual(c.TASKS.map((t) => t.done(fixed)), [true, true, true, true]);
-  assert.deepEqual(c.via(fixed, "alex", "albums", "SELECT"), ["interns"]);
-
-  // interns that can also read customers, or can log in, is not what was asked for.
-  const tooMuch = state([{ name: "interns", login: false, memberOf: [] }],
-    [...read, "customers"].map((t) => ["interns", t, "SELECT"]));
-  assert.equal(c.TASKS[1].done(tooMuch), false);
 });
 
 test("a simulated day is the same every time, and each scenario shows what it should", () => {

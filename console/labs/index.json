@@ -1,0 +1,14 @@
+[
+  {
+    "id": "intern-access",
+    "title": "The intern has too much access"
+  },
+  {
+    "id": "accountant",
+    "title": "Read-only access for the accountant"
+  },
+  {
+    "id": "four-days",
+    "title": "Four days at the shop"
+  }
+]
