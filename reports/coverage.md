@@ -184,7 +184,7 @@ Estimated lecture time splits each content lecture across domains in proportion 
   - `2.2/schema` Database schema
   - `2.2/documentation/data-dictionary` Design documentation › Data dictionary
 - **Reinforces:** `2.2/documentation/erd` Design documentation › Entity relationship diagram
-- **Dataset:** record-store
+- **Dataset:** records
 - **Lab:** Draw an ERD from a one-paragraph description.
 
 ### L08 · One Fact, One Place: Normalization
@@ -196,7 +196,7 @@ Estimated lecture time splits each content lecture across domains in proportion 
 - **Teaches** (1 items)
   - `3.3/normalization` Database normalization and denormalization
 - **Reinforces:** `2.2/schema/logical` Database schema › Logical; `2.2/documentation/erd` Design documentation › Entity relationship diagram
-- **Dataset:** record-store
+- **Dataset:** records
 - **Lab:** Normalization widget: split a messy table through 1NF, 2NF, 3NF.
 
 ### L09 · Creating Tables: Data Types, Keys, and Constraints
@@ -213,7 +213,7 @@ Estimated lecture time splits each content lecture across domains in proportion 
 - **Reinforces:** `2.2/schema/physical` Database schema › Physical; `3.3/normalization` Database normalization and denormalization
 - **Acronyms:** DDL, BLOB, ASCII
 - **Ethics:** What a schema assumes about people: one first name and one last name, two genders, one address.
-- **Dataset:** record-store
+- **Dataset:** records
 - **Lab:** CREATE TABLE, then try to break each constraint.
 
 ### L10 · Changing Data Safely: INSERT, UPDATE, DELETE, and Transactions
@@ -231,7 +231,7 @@ Estimated lecture time splits each content lecture across domains in proportion 
 - **Reinforces:** `1.2/crud` Create, read, update, and delete (CRUD) principle; `1.2/subtypes/ddl` SQL subtypes › Data Definition Language (DDL)
 - **Acronyms:** DML, TCL, ACID
 - **History:** Jim Gray and the idea of a transaction: why a bank transfer must be all or nothing.
-- **Dataset:** record-store
+- **Dataset:** records
 - **Lab:** BEGIN, change rows, ROLLBACK. Then a two-session widget for isolation levels.
 - **Notes:** 3.3/management/tables is CompTIA's 'Create data tables > Table isolation levels'; isolation is taught here with transactions.
 
@@ -249,7 +249,7 @@ Estimated lecture time splits each content lecture across domains in proportion 
   - `3.2/tuning/index` Performance tuning › Index optimization
   - `3.2/tuning/query` Performance tuning › Query optimization
 - **Reinforces:** `1.2/subtypes/ddl` SQL subtypes › Data Definition Language (DDL); `1.2/subtypes/dql/joins` SQL subtypes › Data Query Language (DQL) › Joins
-- **Dataset:** bank
+- **Dataset:** records
 - **Lab:** Time a query on a large table, add an index, read the query plan, time it again.
 
 ### L12 · Code Around the Database: Triggers, Procedures, Scripts, and ORMs
@@ -264,7 +264,7 @@ Estimated lecture time splits each content lecture across domains in proportion 
   - `1.4` Explain the impact of programming on database performance.
 - **Reinforces:** `1.2/subtypes/dml` SQL subtypes › Data Manipulation Language (DML); `3.2/tuning/query` Performance tuning › Query optimization
 - **Acronyms:** ORM, dbt, CLI, IDE, PHP
-- **Dataset:** record-store
+- **Dataset:** records
 - **Lab:** Write a trigger that logs every price change; read the SQL an ORM generated.
 
 ### L13 · Beyond Tables: NoSQL, Data Types, and OLTP vs. OLAP

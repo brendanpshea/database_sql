@@ -21,6 +21,8 @@ project:
   resources:
     - vendor/pglite/*                 # PostgreSQL in the browser, loaded by theme/sql/runner.js
     - data/movies/movies.sql          # the databases the SQL runner builds
+    - data/records/records.sql
+    - data/empty/empty.sql
     - archive/_static/games/*.html    # activities the archived first edition links to
 
 author: "Brendan Shea, PhD"

@@ -1,0 +1,1 @@
+-- An empty database, for lectures where students create every table themselves.
