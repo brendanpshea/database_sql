@@ -1,0 +1,502 @@
+---
+title: "Choosing Rows and Columns: SELECT, WHERE, and ORDER BY"
+subtitle: "Databases and SQL · Lecture 2"
+lecture-id: select-and-filter
+datasys: ["1.2"]
+---
+
+## Bell ringer {.prompt}
+
+[You have a list of 1,000 movies and want to pick one for tonight. What questions would you ask of the list to narrow it down?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** a table has rows and columns, and `SELECT` chooses which columns to show.
+
+What does this query show: every column or some? Every row or some?
+
+```sql
+SELECT name, founded FROM studios;
+```
+
+::: {.answer}
+**Two columns, but every row.** `SELECT` chooses columns. It can't leave out rows. Today you learn how to choose rows.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Write** a query that keeps only the rows that pass a test, using `WHERE`.
+2. **Combine** tests with `AND`, `OR`, `NOT`, `IN`, `BETWEEN`, and `LIKE`.
+3. **Sort** and trim a result with `ORDER BY`, `LIMIT`, and `DISTINCT`.
+4. **Explain** that a query describes *which* rows you want, not the steps to find them. [DataSys+ 1.2]{.objective}
+
+::: {.more}
+The last outcome is called *set-based logic* in the exam objectives [@comptia2025datasys]. A table is a set of rows, and a query says which rows belong in the answer.
+:::
+
+# Part 1: Choosing rows with WHERE
+
+## WHERE keeps only the rows that pass a test
+
+**Predict first:** how many rows will this show? More or fewer than 83?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating FROM movies WHERE rating = 'R';
+```
+:::
+
+::: {.answer}
+**25 rows**, fewer than 83. Every row shows `R` in the `rating` column. `rating` is the movie's content rating.
+:::
+
+## The database tests every row
+
+```{=html}
+<table class="parts">
+<thead><tr><th>title</th><th class="hl-col">rating</th><th>result of the test</th></tr></thead>
+<tbody>
+<tr class="hl-row"><td>Mad Max: Fury Road</td><td class="hl-col">R</td><td>pass: kept</td></tr>
+<tr><td>Inside Out</td><td class="hl-col">PG</td><td>fail: left out</td></tr>
+<tr class="hl-row"><td>Moonlight</td><td class="hl-col">R</td><td>pass: kept</td></tr>
+<tr><td>Creed</td><td class="hl-col">PG-13</td><td>fail: left out</td></tr>
+</tbody>
+</table>
+```
+
+- `WHERE rating = 'R'` is a **condition**: a test that is true or false for each row.
+- The result holds the rows where the condition is true. Nothing else.
+
+## Text goes in single quotes
+
+Text values need quotes. Without them, SQL thinks `R` is a column name. Run it and read the error.
+
+::: {.sql db="movies"}
+```sql
+SELECT title FROM movies WHERE rating = R;
+```
+:::
+
+::: {.answer}
+**ERROR: column "r" does not exist.** Fix: write `'R'`. Use single quotes. Double quotes mean a column name, not text. Numbers need no quotes.
+:::
+
+::: {.more}
+The text must match exactly, including capital letters. `WHERE rating = 'r'` finds 0 rows, because no rating is a lowercase `r`. SQL's own words are not case-sensitive, but the text inside your quotes is.
+:::
+
+## Your turn: PG-13 movies {.check}
+
+Change the query so it shows the **title** and **rating** of movies rated `PG-13`. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating FROM movies WHERE rating = 'R';
+```
+
+```{.sql .solution}
+SELECT title, rating FROM movies WHERE rating = 'PG-13';
+```
+:::
+
+::: {.answer}
+`WHERE rating = 'PG-13'` gives 30 rows. Only the text inside the quotes changes.
+:::
+
+## Six comparisons test numbers and text
+
+`=` equal · `<>` not equal · `<` less · `>` greater · `<=` at most · `>=` at least
+
+**Predict:** `runtime_min` is length in minutes. Is *Tenet* (150 minutes) here?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, runtime_min FROM movies WHERE runtime_min > 150;
+```
+:::
+
+::: {.answer}
+**No. 12 rows, and Tenet is missing.** `>` means *more than* 150, so exactly 150 fails. Change it to `>=` and you get 13 rows, with Tenet.
+:::
+
+## Write a date as 'year-month-day', in quotes
+
+Write a date in quotes as `'YYYY-MM-DD'`: year, month, day.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_date FROM movies
+WHERE release_date >= '2025-06-01';
+```
+:::
+
+::: {.answer}
+**6 movies** came out on or after June 1, 2025. Later dates are greater, so `>=` works on dates as it does on numbers.
+:::
+
+## Discuss {.prompt}
+
+[Suppose you had to find every R-rated movie in a stack of 83 printed cards. Describe your steps. Now compare that with typing `WHERE rating = 'R'`. What did you stop having to say?]{.prompt-question}
+
+# Part 2: Combining tests, sorting, and trimming
+
+## AND keeps rows that pass both tests
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating, runtime_min FROM movies
+WHERE rating = 'PG' AND runtime_min > 120;
+```
+:::
+
+::: {.answer}
+**5 rows.** `AND` is true only when both sides are true. Adding an `AND` can only keep the result the same size or make it smaller.
+:::
+
+## OR keeps rows that pass either test
+
+**Predict:** there are 25 R movies and 1 G movie. How many rows does this show?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating FROM movies
+WHERE rating = 'R' OR rating = 'G';
+```
+:::
+
+::: {.answer}
+**26 rows.** `OR` is true when at least one side is true. Adding an `OR` can only keep the result the same size or make it larger.
+:::
+
+## NOT flips a test
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating FROM movies
+WHERE release_year = 2023 AND NOT rating = 'PG-13';
+```
+:::
+
+::: {.answer}
+**7 rows:** the 2023 movies that are not rated PG-13. `NOT rating = 'PG-13'` means the same as `rating <> 'PG-13'`.
+:::
+
+::: {.more}
+A common mistake is `WHERE rating = 'PG' OR 'PG-13'`. It fails with *invalid input syntax for type boolean*, because `OR` joins two complete conditions and `'PG-13'` alone isn't one. Write `rating = 'PG' OR rating = 'PG-13'`.
+:::
+
+## Mistake: AND is done before OR
+
+**Predict:** we want PG or PG-13 movies from 2023. Does this show only 2023 movies?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating, release_year FROM movies
+WHERE rating = 'PG' OR rating = 'PG-13' AND release_year = 2023;
+```
+:::
+
+::: {.answer}
+**No. 29 rows, from many years.** SQL does `AND` first, so it read this as: PG (any year), **or** PG-13 from 2023.
+:::
+
+## Your turn: put parentheses around the OR {.check}
+
+Parentheses say what to do first. Change the query so it shows only the PG or PG-13 movies from 2023. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating, release_year FROM movies
+WHERE rating = 'PG' OR rating = 'PG-13' AND release_year = 2023;
+```
+
+```{.sql .solution}
+SELECT title, rating, release_year FROM movies
+WHERE (rating = 'PG' OR rating = 'PG-13') AND release_year = 2023;
+```
+:::
+
+::: {.answer}
+`WHERE (rating = 'PG' OR rating = 'PG-13') AND release_year = 2023` gives **7 rows**. When you mix `AND` and `OR`, always use parentheses.
+:::
+
+## IN checks a list of values
+
+::: {.sql db="movies"}
+```sql
+SELECT title, rating FROM movies
+WHERE rating IN ('G', 'PG');
+```
+:::
+
+::: {.answer}
+**28 rows.** `IN ('G', 'PG')` means `rating = 'G' OR rating = 'PG'`, written once. Use it when a list gets long.
+:::
+
+## Your turn: BETWEEN checks a range, ends included {.check}
+
+`BETWEEN 2015 AND 2016` includes both 2015 and 2016.
+
+Show movies released from 2020 through 2022. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year FROM movies WHERE release_year = 2020;
+```
+
+```{.sql .solution}
+SELECT title, release_year FROM movies WHERE release_year BETWEEN 2020 AND 2022;
+```
+:::
+
+::: {.answer}
+`WHERE release_year BETWEEN 2020 AND 2022` gives **15 rows**, since 2020 and 2022 are both included.
+:::
+
+## LIKE finds text that fits a pattern
+
+`%` is any run of characters, even none. **Predict:** which titles?
+
+::: {.sql db="movies"}
+```sql
+SELECT title FROM movies WHERE title LIKE 'The %';
+```
+:::
+
+::: {.answer}
+**8 titles that start with "The ".** *The Lion King* appears twice: the table holds the 1994 and 2019 movies. `_` matches exactly one character: five of them find five-letter titles, like *Moana*.
+:::
+
+## Your turn: titles with a colon {.check}
+
+Change the query so it shows titles that contain a colon (`:`) anywhere. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title FROM movies WHERE title LIKE 'The %';
+```
+
+```{.sql .solution}
+SELECT title FROM movies WHERE title LIKE '%:%';
+```
+:::
+
+::: {.answer}
+`LIKE '%:%'` gives **15 titles**. The first `%` allows anything before the colon, and the second anything after.
+:::
+
+## Check your understanding {.check}
+
+Which pattern finds titles that **end** with the character 2, such as *Moana 2*?
+
+A.  `LIKE '2%'`
+B.  `LIKE '%2'`
+C.  `LIKE '%2%'`
+D.  `LIKE '_2'`
+
+::: {.answer}
+**B.** `%` before the 2 allows anything in front, and nothing may follow. A needs titles to start with 2. C finds a 2 anywhere, so it also finds *Blade Runner 2049*. D allows only one character before the 2.
+:::
+
+## ORDER BY sorts the result
+
+Without it, rows come back in no promised order. Add `ORDER BY` at the end.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, runtime_min FROM movies
+WHERE release_year = 2023
+ORDER BY runtime_min;
+```
+:::
+
+::: {.answer}
+**Shortest first, from 92 up to 180 minutes.** The default is ascending, smallest first. `ASC` says it out loud.
+:::
+
+## DESC reverses the order; two columns break ties
+
+Add `DESC` after a column to sort biggest first. List a second column to order rows that tie on the first.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_date FROM movies
+WHERE release_year = 2023
+ORDER BY release_date, title;
+```
+:::
+
+::: {.answer}
+*Barbie* and *Oppenheimer* share the date 2023-07-21, so the second column, `title`, puts *Barbie* first. Without it, their order isn't promised.
+:::
+
+## LIMIT keeps only the first rows
+
+`LIMIT 5` stops the result after five rows. It goes last, after `ORDER BY`.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, runtime_min FROM movies
+ORDER BY runtime_min
+LIMIT 5;
+```
+:::
+
+::: {.answer}
+**The 5 shortest movies,** from 88 to 94 minutes. `LIMIT` alone just takes some rows. With `ORDER BY` it takes the first rows in that order.
+:::
+
+::: {.more}
+The clauses must come in a fixed order: `SELECT`, `FROM`, `WHERE`, `ORDER BY`, `LIMIT`. Writing `ORDER BY title` before `WHERE rating = 'R'` fails with *syntax error at or near "WHERE"*.
+:::
+
+## Your turn: the five longest movies {.check}
+
+Change the query so it shows the **five longest** movies, longest first. Then press **Check**.
+
+::: {.sql db="movies" ordered="true"}
+```sql
+SELECT title, runtime_min FROM movies
+ORDER BY runtime_min
+LIMIT 5;
+```
+
+```{.sql .solution}
+SELECT title, runtime_min FROM movies
+ORDER BY runtime_min DESC
+LIMIT 5;
+```
+:::
+
+::: {.answer}
+Add `DESC` after `runtime_min`. The top is *The Irishman* at 209 minutes.
+:::
+
+## DISTINCT removes repeated rows
+
+**Predict:** the `rating` column has 83 values. How many different ones are there?
+
+::: {.sql db="movies"}
+```sql
+SELECT DISTINCT rating FROM movies;
+```
+:::
+
+::: {.answer}
+**4 rows: G, PG, PG-13, and R.** Without `DISTINCT` you would get all 83 values, many repeated. `DISTINCT` goes right after `SELECT`.
+:::
+
+## A query says which rows, not how to find them
+
+- Our queries never said "look at row 1, then row 2…". They said what the answer must be: rated R, 150 minutes or more, title starts with "The ".
+- The DBMS decides how to find those rows. This is **set-based** thinking: a table is a set of rows, and a query describes the subset you want.
+- That is why the same query works on 83 rows or 83 million.
+
+## Check your understanding {.check}
+
+Which statement best describes a SQL query?
+
+A.  It lists the steps for checking each row, in order.
+B.  It describes the rows you want, and the DBMS finds them.
+C.  It tells the DBMS which part of the disk to read.
+D.  It changes the rows it describes.
+
+::: {.answer}
+**B.** A and C say *how*, which SQL leaves to the DBMS. D is wrong for `SELECT`: it only reads. `UPDATE` and `DELETE` change rows.
+:::
+
+## A query that reads data is DQL
+
+- **Data Query Language (DQL)** is the part of SQL for reading data. In practice, it is `SELECT` [@comptia2025datasys].
+- Many products speak SQL: PostgreSQL, **MySQL**, and Microsoft SQL Server. Each adds its own extras, so small details differ.
+- **SQL Server Management Studio (SSMS)** is Microsoft's tool for typing queries to SQL Server. It is a GUI, as Lecture 1 defined.
+- The basic queries you wrote today work in all of them.
+
+## Codd proposed the relational model in 1970 {.perspective}
+
+- In 1970, E. F. Codd, a researcher at IBM, published a paper that described storing data in **relations**: what this course calls tables [@codd1970].
+- His goal: people and programs should ask for data by its meaning, without knowing how it is stored in the computer.
+- That idea is why a query can say which rows it wants without saying how to find them.
+
+## SEQUEL became SQL, then a standard {.perspective}
+
+- In 1974, IBM researchers Donald Chamberlin and Raymond Boyce described a language for Codd's model. They called it **SEQUEL**, for Structured English Query Language [@chamberlin1974].
+- The name was later shortened to **SQL**. That is why some people say "sequel".
+- In 1986, the American National Standards Institute (**ANSI**) published the first SQL standard [@ansi_sql_standard]. Since then, the standard has been revised many times.
+
+::: {.more}
+A standard is the reason `SELECT ... FROM ... WHERE` works across products. Each product still has differences, so a query that runs in one may need small changes in another.
+:::
+
+## Exit ticket {.prompt}
+
+1. Write a query that shows the titles of PG movies longer than 120 minutes, shortest first. (You may use your notes.)
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 3: Counting and Summarizing.** How many movies came out each year? And what does a table show when a value is missing? That is **NULL**, and `WHERE` can't find it the way you'd expect.
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Condition
+: A test that is true or false for each row.
+
+WHERE
+: Keeps only the rows whose condition is true.
+
+AND / OR / NOT
+: Combine conditions: both, either, or the opposite.
+
+IN
+: True when a value matches any item in a list.
+
+BETWEEN
+: True when a value is in a range, ends included.
+
+LIKE
+: Matches text to a pattern: `%` is any run, `_` is one character.
+
+ORDER BY
+: Sorts the result; smallest first unless `DESC`.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+LIMIT
+: Keeps only the first given number of rows.
+
+DISTINCT
+: Removes repeated rows from the result.
+
+Set-based
+: Describing which rows you want, not the steps to find them.
+
+DQL
+: Data Query Language: the part of SQL that reads data.
+
+ANSI
+: American National Standards Institute, which published the first SQL standard.
+
+MySQL
+: A widely used free RDBMS that speaks SQL.
+
+SSMS
+: SQL Server Management Studio: Microsoft's GUI for SQL Server.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain. Box office figures are rounded, and some are approximate.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

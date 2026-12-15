@@ -1,0 +1,544 @@
+---
+title: "Two Tables, One Answer: Keys and Joins"
+subtitle: "Databases and SQL · Lecture 4"
+lecture-id: keys-and-joins
+datasys: ["1.2", "2.2"]
+---
+
+## Bell ringer {.prompt}
+
+[Two different movies are both called *The Lion King*. If a database holds a row for each, how could it tell which one a note, a rating, or a ticket refers to?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** you summarized rows. `COUNT`, `SUM`, and `AVG` turn many rows into one value, and `GROUP BY` does that once for each group.
+
+Which query counts the movies at each rating?
+
+::: {.answer}
+`SELECT rating, COUNT(*) FROM movies GROUP BY rating;`
+
+`GROUP BY rating` makes one group for each rating. `COUNT(*)` counts the rows in each group.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Explain** what primary keys and foreign keys are, and how a database uses them to refuse bad rows.
+2. **Read** an entity relationship diagram, including crow's foot symbols. [DataSys+ 2.2]{.objective}
+3. **Write** an `INNER JOIN` that puts two or three tables together, using table aliases. [DataSys+ 1.2]{.objective}
+4. **Use** a `LEFT JOIN` to keep rows that have no match, and join a table to itself.
+
+# Part 1: Keys and diagrams
+
+## A title cannot tell two movies apart
+
+**Predict first:** how many rows will this show?
+
+::: {.sql db="movies"}
+```sql
+SELECT movie_id, title, release_year
+FROM movies
+WHERE title IN ('The Lion King', 'Mean Girls');
+```
+:::
+
+::: {.answer}
+**4 rows.** Two movies share each title. A title can repeat, so it can't point to one row. The `movie_id` never repeats.
+:::
+
+## A primary key names exactly one row
+
+- A **primary key** is a column (or columns) whose value is different in every row, and is never empty (`NULL`).
+- Each table here has one. `studios` uses `studio_id`. `movies` uses `movie_id`.
+- Other tables point to a row by its key, so the key must never be ambiguous.
+
+| Table | Primary key |
+|:--|:--|
+| `studios` | `studio_id` |
+| `movies` | `movie_id` |
+| `people` | `person_id` |
+| `genres` | `genre_id` |
+
+::: {.more}
+A key can use more than one column. In `credits`, one person can have two jobs on one movie, so the key is the three columns `movie_id`, `person_id`, and `job` together. `movie_genres` uses `movie_id` and `genre_id` together.
+:::
+
+## The database keeps the key unique
+
+Lecture 1 added studio 13. Run it again here. It works once.
+
+::: {.sql db="movies"}
+```sql
+INSERT INTO studios (studio_id, name, founded, headquarters)
+VALUES (13, 'Yellowjacket Films', 2026, 'Rochester, Minnesota');
+
+SELECT * FROM studios WHERE studio_id = 13;
+```
+:::
+
+- Studio 13 now exists. Next slide: add it a second time.
+
+## A second studio 13 is refused
+
+**Predict first:** this is the same `INSERT`. What will happen?
+
+::: {.sql db="movies"}
+```sql
+INSERT INTO studios (studio_id, name, founded, headquarters)
+VALUES (13, 'Yellowjacket Films', 2026, 'Rochester, Minnesota');
+```
+:::
+
+::: {.answer}
+**Refused: "duplicate key value".** `studio_id` is the primary key, and 13 is already used. This answers Lecture 1: the database refuses so that one key never names two rows.
+:::
+
+## A foreign key points to another table's primary key
+
+A **foreign key** is a column whose values must match a primary key in another table. `movies.studio_id` is one.
+
+::: {.sql db="movies"}
+```sql
+INSERT INTO movies (movie_id, title, release_date,
+  release_year, studio_id)
+VALUES (900, 'Test Movie', '2026-01-01', 2026, 99);
+```
+:::
+
+::: {.answer}
+**Refused: "violates foreign key constraint".** The movie names studio 99, and there is none.
+:::
+
+## Your turn: delete a studio {.check}
+
+The database also protects rows that others point to. Run this and read the error. Then change it to delete **studio 13** (nothing points to it) and show it is gone.
+
+::: {.sql db="movies"}
+```sql
+DELETE FROM studios WHERE studio_id = 1;
+```
+
+```{.sql .solution}
+DELETE FROM studios WHERE studio_id = 13;
+SELECT * FROM studios WHERE studio_id = 13;
+```
+:::
+
+::: {.answer}
+Studio 1 has movies pointing to it, so it is refused. Studio 13 has none, so it can go. The final `SELECT` shows no rows.
+:::
+
+## An ERD draws the tables and their links
+
+An **entity relationship diagram (ERD)** shows tables as boxes and the links between them as lines. **PK** marks a primary key, **FK** a foreign key.
+
+```{=html}
+<div style="background:#2D2C42;border-radius:8px;padding:6px;margin:0 auto;width:fit-content"><svg viewBox="0 0 1190 330" width="1130" role="img" aria-label="Entity relationship diagram of the six movie tables" font-family="sans-serif"><rect x="20" y="170" width="230" height="86" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="20" y1="204" x2="250" y2="204" stroke="#F1E4C3" stroke-width="1.5"/><text x="135.0" y="194" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">studios</text><text x="32" y="223" fill="#F1E4C3" font-size="17">studio_id</text><text x="238" y="223" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="32" y="249" fill="#F1E4C3" font-size="17">name</text><rect x="340" y="120" width="240" height="138" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="340" y1="154" x2="580" y2="154" stroke="#F1E4C3" stroke-width="1.5"/><text x="460.0" y="144" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">movies</text><text x="352" y="173" fill="#F1E4C3" font-size="17">movie_id</text><text x="568" y="173" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="352" y="199" fill="#F1E4C3" font-size="17">title</text><text x="352" y="225" fill="#F1E4C3" font-size="17">studio_id</text><text x="568" y="225" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="352" y="251" fill="#F1E4C3" font-size="17">sequel_to</text><text x="568" y="251" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><rect x="690" y="40" width="230" height="112" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="690" y1="74" x2="920" y2="74" stroke="#F1E4C3" stroke-width="1.5"/><text x="805.0" y="64" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">credits</text><text x="702" y="93" fill="#F1E4C3" font-size="17">movie_id</text><text x="908" y="93" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="702" y="119" fill="#F1E4C3" font-size="17">person_id</text><text x="908" y="119" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="702" y="145" fill="#F1E4C3" font-size="17">job</text><rect x="690" y="200" width="230" height="86" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="690" y1="234" x2="920" y2="234" stroke="#F1E4C3" stroke-width="1.5"/><text x="805.0" y="224" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">movie_genres</text><text x="702" y="253" fill="#F1E4C3" font-size="17">movie_id</text><text x="908" y="253" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="702" y="279" fill="#F1E4C3" font-size="17">genre_id</text><text x="908" y="279" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><rect x="1000" y="40" width="170" height="86" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="1000" y1="74" x2="1170" y2="74" stroke="#F1E4C3" stroke-width="1.5"/><text x="1085.0" y="64" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">people</text><text x="1012" y="93" fill="#F1E4C3" font-size="17">person_id</text><text x="1158" y="93" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="1012" y="119" fill="#F1E4C3" font-size="17">name</text><rect x="1000" y="200" width="170" height="86" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="1000" y1="234" x2="1170" y2="234" stroke="#F1E4C3" stroke-width="1.5"/><text x="1085.0" y="224" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">genres</text><text x="1012" y="253" fill="#F1E4C3" font-size="17">genre_id</text><text x="1158" y="253" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="1012" y="279" fill="#F1E4C3" font-size="17">name</text><line x1="250" y1="215" x2="340" y2="215" stroke="#F1E4C3" stroke-width="2.5"/><line x1="262" y1="206" x2="262" y2="224" stroke="#F1E4C3" stroke-width="2.5"/><line x1="270" y1="206" x2="270" y2="224" stroke="#F1E4C3" stroke-width="2.5"/><line x1="322" y1="215" x2="340" y2="225" stroke="#F1E4C3" stroke-width="2.5"/><line x1="322" y1="215" x2="340" y2="205" stroke="#F1E4C3" stroke-width="2.5"/><line x1="322" y1="215" x2="322" y2="215" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="313" cy="215" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="580" y1="140" x2="690" y2="140" stroke="#F1E4C3" stroke-width="2.5"/><line x1="592" y1="131" x2="592" y2="149" stroke="#F1E4C3" stroke-width="2.5"/><line x1="600" y1="131" x2="600" y2="149" stroke="#F1E4C3" stroke-width="2.5"/><line x1="672" y1="140" x2="690" y2="150" stroke="#F1E4C3" stroke-width="2.5"/><line x1="672" y1="140" x2="690" y2="130" stroke="#F1E4C3" stroke-width="2.5"/><line x1="672" y1="140" x2="672" y2="140" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="663" cy="140" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="580" y1="240" x2="690" y2="240" stroke="#F1E4C3" stroke-width="2.5"/><line x1="592" y1="231" x2="592" y2="249" stroke="#F1E4C3" stroke-width="2.5"/><line x1="600" y1="231" x2="600" y2="249" stroke="#F1E4C3" stroke-width="2.5"/><line x1="672" y1="240" x2="690" y2="250" stroke="#F1E4C3" stroke-width="2.5"/><line x1="672" y1="240" x2="690" y2="230" stroke="#F1E4C3" stroke-width="2.5"/><line x1="672" y1="240" x2="672" y2="240" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="663" cy="240" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="920" y1="90" x2="1000" y2="90" stroke="#F1E4C3" stroke-width="2.5"/><line x1="938" y1="90" x2="920" y2="80" stroke="#F1E4C3" stroke-width="2.5"/><line x1="938" y1="90" x2="920" y2="100" stroke="#F1E4C3" stroke-width="2.5"/><line x1="938" y1="90" x2="938" y2="90" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="947" cy="90" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="988" y1="99" x2="988" y2="81" stroke="#F1E4C3" stroke-width="2.5"/><line x1="980" y1="99" x2="980" y2="81" stroke="#F1E4C3" stroke-width="2.5"/><line x1="920" y1="240" x2="1000" y2="240" stroke="#F1E4C3" stroke-width="2.5"/><line x1="938" y1="240" x2="920" y2="230" stroke="#F1E4C3" stroke-width="2.5"/><line x1="938" y1="240" x2="920" y2="250" stroke="#F1E4C3" stroke-width="2.5"/><line x1="938" y1="240" x2="938" y2="240" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="947" cy="240" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="988" y1="249" x2="988" y2="231" stroke="#F1E4C3" stroke-width="2.5"/><line x1="980" y1="249" x2="980" y2="231" stroke="#F1E4C3" stroke-width="2.5"/><path d="M410,120 V78 H510 V120" fill="none" stroke="#F1E4C3" stroke-width="2.5"/><line x1="401" y1="108" x2="419" y2="108" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="410" cy="94" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="510" y1="102" x2="500" y2="120" stroke="#F1E4C3" stroke-width="2.5"/><line x1="510" y1="102" x2="520" y2="120" stroke="#F1E4C3" stroke-width="2.5"/><line x1="510" y1="102" x2="510" y2="102" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="510" cy="93" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><text x="460" y="68" text-anchor="middle" fill="#4CD3E6" font-size="16">sequel_to</text></svg></div>
+```
+
+::: {.more}
+You may also see database designs drawn in **UML**, the Unified Modeling Language: a standard set of diagrams for software designs [@omg_uml]. A UML class diagram shows much the same things as an ERD, with different symbols. The exam expects you to know the acronym.
+:::
+
+## Crow's foot symbols say how many
+
+The end of each line shows how many rows can be on that side.
+
+```{=html}
+<table class="parts">
+<thead><tr><th>Symbol</th><th>Called</th><th>Means</th></tr></thead>
+<tbody>
+<tr><td><svg viewBox="0 0 120 40" width="150" height="50" role="img" stroke="#F2E9D0" stroke-width="3" fill="none"><line x1="0" y1="20" x2="120" y2="20"/><line x1="92" y1="6" x2="92" y2="34"/><line x1="106" y1="6" x2="106" y2="34"/></svg></td><td>Two bars</td><td><strong>exactly one</strong></td></tr>
+<tr><td><svg viewBox="0 0 120 40" width="150" height="50" role="img" stroke="#F2E9D0" stroke-width="3" fill="none"><line x1="0" y1="20" x2="120" y2="20"/><circle cx="80" cy="20" r="9" fill="#2D2C42"/><line x1="104" y1="6" x2="104" y2="34"/></svg></td><td>Circle and bar</td><td><strong>zero or one</strong></td></tr>
+<tr><td><svg viewBox="0 0 120 40" width="150" height="50" role="img" stroke="#F2E9D0" stroke-width="3" fill="none"><line x1="0" y1="20" x2="120" y2="20"/><line x1="80" y1="6" x2="80" y2="34"/><line x1="90" y1="20" x2="120" y2="4"/><line x1="90" y1="20" x2="120" y2="36"/></svg></td><td>Bar and crow's foot</td><td><strong>one or many</strong></td></tr>
+<tr><td><svg viewBox="0 0 120 40" width="150" height="50" role="img" stroke="#F2E9D0" stroke-width="3" fill="none"><line x1="0" y1="20" x2="120" y2="20"/><circle cx="76" cy="20" r="9" fill="#2D2C42"/><line x1="90" y1="20" x2="120" y2="4"/><line x1="90" y1="20" x2="120" y2="36"/></svg></td><td>Circle and crow's foot</td><td><strong>zero or many</strong></td></tr>
+</tbody>
+</table>
+```
+
+- The three-pronged end is the crow's foot: "many". A circle means "zero is allowed".
+- An ERD is one kind of design diagram. Another you will see is **UML** (Unified Modeling Language).
+
+## Read a line in both directions
+
+`studios` to `movies`: two bars on the studio end, a crow's foot and circle on the movie end.
+
+::: {.incremental}
+- Start at `studios`. Each studio has **zero or many** movies (foot and circle).
+- Start at `movies`. Each movie has **exactly one** studio (two bars).
+- This is **one-to-many**. The foreign key sits on the "many" side: `movies.studio_id`.
+- Focus Features is the zero case: a studio with no movies.
+:::
+
+## Many-to-many needs a middle table
+
+- A movie has many people. A person is in many movies. That is **many-to-many**.
+- A column can't hold a list, so a third table sits in the middle: `credits`.
+- `credits` has one row for each person's job on a movie. Both of its columns `movie_id` and `person_id` are foreign keys.
+- `movie_genres` does the same for movies and genres.
+
+| movie_id | person_id | job |
+|--:|--:|:--|
+| 24 | 84 | actor |
+| 24 | 84 | director |
+| 24 | 85 | actor |
+
+[Three rows of `credits` for *A Star Is Born* (movie 24).]{.source-line}
+
+## Check your understanding {.check}
+
+In the diagram, the line between `people` and `credits` has two bars at `people` and a crow's foot with a circle at `credits`. Which is true?
+
+A.  A credit belongs to many people.
+B.  A person has exactly one credit.
+C.  A person has zero or many credits, and each credit belongs to exactly one person.
+D.  `credits` is the primary key of `people`.
+
+::: {.answer}
+**C.** Read from `people`: zero or many credits (foot and circle). Read from `credits`: exactly one person (two bars). A and B reverse the directions.
+:::
+
+## Discuss {.prompt}
+
+[Social security numbers, student IDs, and phone numbers are all used as keys somewhere. What goes wrong if a key can change, or can be shared by two people?]{.prompt-question}
+
+# Part 2: Joins
+
+## Matching rows by hand
+
+```{=html}
+<table class="parts">
+<thead><tr><th>movie_id</th><th>title</th><th class="hl-col">studio_id</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>The Lion King</td><td class="hl-col">1</td></tr>
+<tr class="hl-row"><td>2</td><td>Top Gun</td><td class="hl-col">5</td></tr>
+<tr><td>4</td><td>Mad Max: Fury Road</td><td class="hl-col">2</td></tr>
+<tr><td>9</td><td>Moonlight</td><td class="hl-col">7</td></tr>
+</tbody>
+</table>
+<table class="parts">
+<thead><tr><th class="hl-col">studio_id</th><th>name</th></tr></thead>
+<tbody>
+<tr><td class="hl-col">1</td><td>Walt Disney Studios</td></tr>
+<tr><td class="hl-col">2</td><td>Warner Bros.</td></tr>
+<tr class="hl-row"><td class="hl-col">5</td><td>Paramount Pictures</td></tr>
+<tr><td class="hl-col">7</td><td>A24</td></tr>
+</tbody>
+</table>
+```
+
+Top Gun's `studio_id` is 5, and studio 5 is Paramount. A **join** does this for every row at once.
+
+## A join puts matching rows side by side
+
+**Predict first:** each movie row will be paired with one studio row. How many rows will come back, 83 or more?
+
+::: {.sql db="movies"}
+```sql
+SELECT movies.title, studios.name
+FROM movies
+INNER JOIN studios ON movies.studio_id = studios.studio_id;
+```
+:::
+
+::: {.answer}
+**83 rows**, one for each movie, now with its studio's name. Each movie matches exactly one studio.
+:::
+
+## Reading an INNER JOIN
+
+| Part | Meaning |
+|:--|:--|
+| `FROM movies` | start with this table |
+| `INNER JOIN studios` | bring in rows of this table too |
+| `ON movies.studio_id = studios.studio_id` | pair rows whose foreign key equals the primary key |
+
+- `INNER JOIN` keeps only rows that found a match on both sides.
+- `ON` names the pair of columns to compare. It is almost always a foreign key and the primary key it points to.
+- `table.column` is a **qualified** name: it says which table a column comes from.
+
+## Qualify a name that two tables share
+
+Both tables have `studio_id`. **Predict:** what happens if you leave out the table?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, studio_id
+FROM movies
+INNER JOIN studios ON movies.studio_id = studios.studio_id;
+```
+:::
+
+::: {.answer}
+**Error: column reference "studio_id" is ambiguous.** The database won't guess. Write `movies.studio_id`. `title` is fine alone because only `movies` has it.
+:::
+
+## Table aliases make joins shorter
+
+A **table alias** is a short nickname written after a table's name, as in `movies m`. Use it everywhere in the query.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, s.name AS studio
+FROM movies m
+INNER JOIN studios s ON m.studio_id = s.studio_id
+WHERE m.release_year = 2023
+ORDER BY m.title;
+```
+:::
+
+::: {.answer}
+9 movies. `WHERE` and `ORDER BY` work on the joined rows.
+:::
+
+## Your turn: Netflix movies {.check}
+
+Show only the movies from **Netflix**.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, s.name AS studio
+FROM movies m
+INNER JOIN studios s ON m.studio_id = s.studio_id
+ORDER BY m.title;
+```
+
+```{.sql .solution}
+SELECT m.title, s.name AS studio
+FROM movies m
+INNER JOIN studios s ON m.studio_id = s.studio_id
+WHERE s.name = 'Netflix'
+ORDER BY m.title;
+```
+:::
+
+::: {.answer}
+Add `WHERE s.name = 'Netflix'`. It filters on a column of the joined table. 7 rows come back.
+:::
+
+## Joining on the wrong columns gives wrong answers, not errors
+
+This `ON` compares a movie's number with a studio's number.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, s.name
+FROM movies m
+INNER JOIN studios s ON m.movie_id = s.studio_id
+WHERE m.title = 'Top Gun';
+```
+:::
+
+::: {.answer}
+**Top Gun, Warner Bros.** Wrong: Top Gun's studio is Paramount. The query ran, because both columns hold numbers. Always join a foreign key to its primary key.
+:::
+
+::: {.more}
+Leaving `ON` out is an error in PostgreSQL. A join with no condition at all pairs every movie with every studio: 83 times 12 is 996 rows.
+:::
+
+## A LEFT JOIN keeps every row of the first table
+
+- An `INNER JOIN` drops a studio that has no movies. `LEFT JOIN` keeps every row of the table **before** it (the left one), with `NULL` where nothing matches.
+
+::: {.sql db="movies"}
+```sql
+SELECT s.name, m.title
+FROM studios s
+LEFT JOIN movies m ON m.studio_id = s.studio_id
+WHERE s.name IN ('Lionsgate', 'Focus Features');
+```
+:::
+
+::: {.answer}
+Lionsgate shows two movies. **Focus Features shows one row with a `NULL` title:** it was kept, with nothing to match.
+:::
+
+## Your turn: studios with no movies {.check}
+
+Show the **name** of studios with no movies. Their `LEFT JOIN` rows have a `NULL` movie.
+
+::: {.sql db="movies"}
+```sql
+SELECT s.name
+FROM studios s
+LEFT JOIN movies m ON m.studio_id = s.studio_id;
+```
+
+```{.sql .solution}
+SELECT s.name
+FROM studios s
+LEFT JOIN movies m ON m.studio_id = s.studio_id
+WHERE m.movie_id IS NULL;
+```
+:::
+
+::: {.answer}
+Add `WHERE m.movie_id IS NULL`. Result: Focus Features.
+:::
+
+## COUNT(*) counts the empty row too
+
+**Predict:** how many movies will Focus Features show?
+
+::: {.sql db="movies"}
+```sql
+SELECT s.name, COUNT(*) AS movies
+FROM studios s
+LEFT JOIN movies m ON m.studio_id = s.studio_id
+WHERE s.name = 'Focus Features'
+GROUP BY s.name;
+```
+:::
+
+::: {.answer}
+**1, which is wrong.** The kept row still counts as a row. Use `COUNT(m.movie_id)`, which skips `NULL`, and Focus Features shows **0**.
+:::
+
+## RIGHT and FULL joins are the same idea
+
+| Join | Keeps |
+|:--|:--|
+| `INNER JOIN` | only rows that match |
+| `LEFT JOIN` | all rows of the left table, plus matches |
+| `RIGHT JOIN` | all rows of the right table, plus matches |
+| `FULL JOIN` | all rows of both tables |
+
+- `FROM studios s LEFT JOIN movies m` equals `FROM movies m RIGHT JOIN studios s`. Most people write `LEFT`.
+- `FULL JOIN` of `movies` and `studios` returns 84 rows: 83 movies plus Focus Features.
+
+## Three tables take two joins
+
+To reach people from movies, go through `credits`. Each `JOIN` adds one table.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, p.name, c.job
+FROM movies m
+INNER JOIN credits c ON c.movie_id = m.movie_id
+INNER JOIN people p ON p.person_id = c.person_id
+WHERE m.title = 'A Star Is Born';
+```
+:::
+
+::: {.answer}
+**3 rows.** Bradley Cooper appears twice, once as actor and once as director, because `credits` has two rows for him.
+:::
+
+## Your turn: genres of Barbie {.check}
+
+Show *Barbie*'s **genre names**, through `movie_genres`.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, p.name, c.job
+FROM movies m
+INNER JOIN credits c ON c.movie_id = m.movie_id
+INNER JOIN people p ON p.person_id = c.person_id
+WHERE m.title = 'Barbie';
+```
+
+```{.sql .solution}
+SELECT m.title, g.name
+FROM movies m
+INNER JOIN movie_genres mg ON mg.movie_id = m.movie_id
+INNER JOIN genres g ON g.genre_id = mg.genre_id
+WHERE m.title = 'Barbie';
+```
+:::
+
+::: {.answer}
+Swap `credits` for `movie_genres` and `people` for `genres`. Result: Comedy and Fantasy.
+:::
+
+## A table can be joined to itself
+
+`sequel_to` holds the earlier movie's `movie_id`. Use two aliases.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title AS sequel, e.title AS earlier
+FROM movies m
+INNER JOIN movies e ON m.sequel_to = e.movie_id
+ORDER BY m.title;
+```
+:::
+
+::: {.answer}
+**11 rows.** `m` is the later movie and `e` the earlier one. The aliases are required, so the database knows which copy is meant.
+:::
+
+::: {.more}
+`sequel_to` is `NULL` when the earlier movie isn't in the table, so *Frozen II* is not listed even though it is a sequel.
+:::
+
+## Your turn: 2024 movies and sequels {.check}
+
+Show **every** 2024 movie and its earlier movie, if any.
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, e.title AS earlier
+FROM movies m
+INNER JOIN movies e ON m.sequel_to = e.movie_id
+WHERE m.release_year = 2024;
+```
+
+```{.sql .solution}
+SELECT m.title, e.title AS earlier
+FROM movies m
+LEFT JOIN movies e ON m.sequel_to = e.movie_id
+WHERE m.release_year = 2024;
+```
+:::
+
+::: {.answer}
+Change `INNER` to `LEFT`. 12 rows come back instead of 3; those with no earlier movie show `NULL`.
+:::
+
+## Exit ticket {.prompt}
+
+1. One thing you learned today.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 5: Queries Inside Queries.** Which movies made more than the average movie? A query can contain another query.
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Primary key
+: A column whose value is different in every row and never empty.
+
+Foreign key
+: A column whose values must match a primary key in another table.
+
+ERD
+: Entity relationship diagram: a drawing of tables and their links.
+
+UML
+: Unified Modeling Language: a standard way to draw software designs.
+
+INNER JOIN
+: A join (rows of two tables side by side where keys match) that keeps only matches.
+
+LEFT JOIN
+: A join that keeps every row of the left table.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain. Box office figures are rounded, and some are approximate.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

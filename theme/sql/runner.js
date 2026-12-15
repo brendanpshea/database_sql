@@ -182,7 +182,8 @@
     editor.setAttribute("autocapitalize", "off");
     editor.setAttribute("autocomplete", "off");
     editor.setAttribute("aria-label", "SQL query");
-    editor.rows = Math.min(8, Math.max(2, start.split("\n").length));
+    // One row per line of the query, counting a long line as the rows it wraps to.
+    editor.rows = Math.min(9, Math.max(2, start.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 70)), 0)));
 
     const bar = el("div", "sql-bar");
     const runButton = el("button", "sql-run", "Run");

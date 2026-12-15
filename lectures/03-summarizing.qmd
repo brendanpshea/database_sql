@@ -1,0 +1,526 @@
+---
+title: "Counting and Summarizing: Aggregates, GROUP BY, and NULL"
+subtitle: "Databases and SQL · Lecture 3"
+lecture-id: summarizing
+datasys: []
+---
+
+## Bell ringer {.prompt}
+
+[A website says "4.6 stars from 12,000 reviews". What could that one number be hiding about the 12,000 people?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** you used `WHERE` to choose rows, and `ORDER BY`, `LIMIT`, and `DISTINCT` to shape the result.
+
+What does `WHERE rating = 'R'` do to the 83 movies?
+
+::: {.answer}
+It keeps only the rows for which the condition is true. You describe **which** rows you want. You don't say how to find them.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Calculate** a new column and give it a name with `AS`.
+2. **Find** missing values with `IS NULL`, and explain why `= NULL` finds nothing.
+3. **Summarize** a table with `COUNT`, `SUM`, `AVG`, `MIN`, and `MAX`.
+4. **Group** rows with `GROUP BY` and filter the groups with `HAVING`. [DataSys+ 1.2]{.objective}
+5. **Explain** why a count or an average can hide who was left out.
+
+::: {.more}
+This lecture has no exam objective of its own. It reinforces set-based logic (1.2) [@comptia2025datasys]: `GROUP BY` describes which groups you want, not the steps to build them.
+:::
+
+# Part 1: Calculations and NULL
+
+## A query can calculate a column
+
+`AS` names the new column (an **alias**). **Predict:** *Tenet*'s `profit_millions`?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, budget_millions, gross_millions,
+       gross_millions - budget_millions AS profit_millions
+FROM movies WHERE release_year = 2020;
+```
+:::
+
+::: {.answer}
+**161.3**: 361.3 - 200.0, in millions of dollars. The table doesn't change. But *Enola Holmes* is empty. Hold that thought.
+:::
+
+::: {.more}
+Arithmetic uses `+`, `-`, `*`, and `/`, row by row. `gross_millions` is the worldwide box office. An alias changes the heading only. Without `AS`, the database would invent a heading for the calculated column.
+:::
+
+## ROUND tidies a number
+
+**Predict first:** how many decimal places will `times_back` have?
+
+::: {.sql db="movies"}
+```sql
+SELECT title,
+       ROUND(gross_millions / budget_millions, 1) AS times_back
+FROM movies
+WHERE release_year = 2019;
+```
+:::
+
+::: {.answer}
+**One.** `ROUND(number, 1)` rounds to 1 decimal place. *Joker* took in 19.5 times its budget.
+:::
+
+## Your turn: runtime in hours {.check}
+
+Show each movie's `title` and its length in hours, rounded to 1 decimal place, with the heading `runtime_hours`. (Hint: divide `runtime_min` by `60.0`.)
+
+::: {.sql db="movies"}
+```sql
+SELECT title, runtime_min FROM movies;
+```
+
+```{.sql .solution}
+SELECT title, ROUND(runtime_min / 60.0, 1) AS runtime_hours FROM movies;
+```
+:::
+
+::: {.answer}
+`SELECT title, ROUND(runtime_min / 60.0, 1) AS runtime_hours FROM movies;` Dividing whole numbers by `60` would give a whole number, so 209 minutes would come out as `3`. `60.0` keeps the decimals.
+:::
+
+## Some cells hold NULL
+
+- **NULL** marks a value that is **missing**: the database has nothing to put there.
+- *Enola Holmes* has no box office figure. Its `gross_millions` is NULL.
+
+| Is it NULL? | Value |
+|:--|:--|
+| Not NULL | `0`, a real zero |
+| Not NULL | `''`, an empty piece of text |
+| **NULL** | no value at all |
+
+- Any calculation with a NULL gives NULL. `161.3 - NULL` is NULL, not `161.3`.
+
+::: {.more}
+The course data has NULLs for a reason. Four movies were released on a streaming service and have no published box office. Five movies have no published budget [@wikidata].
+:::
+
+## A test with = NULL finds nothing
+
+**Predict first:** `gross_millions` is NULL for four movies. How many rows will this return?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions
+FROM movies
+WHERE gross_millions = NULL;
+```
+:::
+
+::: {.answer}
+**Zero rows, and no error.** `= NULL` asks "is it equal to an unknown value?" The answer is never "yes", so no row passes. This is a very common mistake.
+:::
+
+## IS NULL finds the missing values
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions
+FROM movies
+WHERE gross_millions IS NULL;
+```
+:::
+
+::: {.answer}
+**4 rows.** Use `IS NULL` to find missing values, and `IS NOT NULL` to find the rows that have one. Never use `=` or `<>` with NULL.
+:::
+
+## Your turn: no budget {.check}
+
+Change the query to list the movies whose **budget** is missing.
+
+::: {.sql db="movies"}
+```sql
+SELECT title FROM movies
+WHERE gross_millions IS NULL;
+```
+
+```{.sql .solution}
+SELECT title FROM movies
+WHERE budget_millions IS NULL;
+```
+:::
+
+::: {.answer}
+**5 rows.** Four movies are missing both numbers. *Anatomy of a Fall* has a box office but no budget.
+:::
+
+## Mistake: NULLs sort to the top of a descending list
+
+**Predict first:** which three movies have the biggest profit?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions - budget_millions AS profit
+FROM movies
+ORDER BY profit DESC
+LIMIT 3;
+```
+:::
+
+::: {.answer}
+**Not what you expect.** In PostgreSQL, NULL sorts as if it were bigger than every number. The three rows with no profit come first.
+:::
+
+## The fix: leave out the rows with NULL
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions - budget_millions AS profit
+FROM movies
+WHERE gross_millions IS NOT NULL
+  AND budget_millions IS NOT NULL
+ORDER BY profit DESC
+LIMIT 3;
+```
+:::
+
+::: {.answer}
+*Avengers: Endgame* (2441.5), *Star Wars: The Force Awakens* (1823.2), and *Spider-Man: No Way Home* (1721.8).
+:::
+
+## Check your understanding {.check}
+
+Which query lists the movies that have a box office figure?
+
+A.  `SELECT title FROM movies WHERE gross_millions <> NULL;`
+B.  `SELECT title FROM movies WHERE gross_millions IS NOT NULL;`
+C.  `SELECT title FROM movies WHERE gross_millions > 0;`
+D.  `SELECT title FROM movies WHERE gross_millions = 'NULL';`
+
+::: {.answer}
+**B.** A returns nothing, for the same reason `= NULL` does. C looks right here and happens to return the same rows, but it tests the size of a number, not whether a value is missing. D compares with the text "NULL" and fails.
+:::
+
+## Discuss {.prompt}
+
+[A movie has no budget in the table. Is it better to show the row with a blank, to leave it out, or to fill in a guess? What could go wrong with each?]{.prompt-question}
+
+# Part 2: Summaries and groups
+
+## An aggregate function turns many rows into one value
+
+- An **aggregate function** reads many rows and returns **one** value.
+- `COUNT(*)` counts rows.
+
+::: {.sql db="movies"}
+```sql
+SELECT COUNT(*) AS movies FROM movies;
+```
+:::
+
+::: {.answer}
+**83.** One row comes back, not 83.
+:::
+
+## COUNT(column) skips NULLs
+
+**Predict first:** `COUNT(*)` counts all 83 rows. What will `COUNT(gross_millions)` give?
+
+::: {.sql db="movies"}
+```sql
+SELECT COUNT(*) AS all_rows,
+       COUNT(gross_millions) AS with_gross,
+       COUNT(DISTINCT rating) AS ratings
+FROM movies;
+```
+:::
+
+::: {.answer}
+**83, 79, and 4.** `COUNT(*)` counts rows. `COUNT(column)` counts only rows where that column is not NULL. `COUNT(DISTINCT column)` counts the different values: 4 ratings.
+:::
+
+## SUM, AVG, MIN, and MAX
+
+| Function | Returns |
+|:--|:--|
+| `SUM(col)` | the total |
+| `AVG(col)` | the average (mean) |
+| `MIN(col)` | the smallest value |
+| `MAX(col)` | the largest value |
+
+::: {.sql db="movies"}
+```sql
+SELECT SUM(gross_millions) AS total,
+       ROUND(AVG(gross_millions), 1) AS average,
+       MIN(gross_millions) AS smallest,
+       MAX(gross_millions) AS largest
+FROM movies;
+```
+:::
+
+## AVG leaves out the NULLs
+
+**Predict first:** will these two numbers be the same?
+
+::: {.sql db="movies"}
+```sql
+SELECT ROUND(AVG(gross_millions), 1) AS avg_skips_null,
+       ROUND(SUM(gross_millions) / COUNT(*), 1) AS divide_by_all
+FROM movies;
+```
+:::
+
+::: {.answer}
+**No: 640.4 and 609.5.** `AVG` divides by the 79 movies that have a value. The second query divides by all 83. Every aggregate except `COUNT(*)` ignores NULLs.
+:::
+
+## One question, many answers
+
+How many movies are there **for each** rating? The `COUNT(*)` so far gives one number. `GROUP BY` gives one number per group.
+
+Take five movies from 2021. `GROUP BY rating` sorts the rows into groups, then returns one row per group.
+
+```{=html}
+<table class="parts">
+<thead><tr><th>title</th><th class="hl-col">rating</th></tr></thead>
+<tbody>
+<tr><td>CODA</td><td class="hl-col">PG-13</td></tr>
+<tr><td>Dune</td><td class="hl-col">PG-13</td></tr>
+<tr><td>Spider-Man: No Way Home</td><td class="hl-col">PG-13</td></tr>
+<tr><td>Encanto</td><td class="hl-col">PG</td></tr>
+<tr><td>The Mitchells vs. the Machines</td><td class="hl-col">PG</td></tr>
+</tbody>
+</table>
+```
+
+. . .
+
+```{=html}
+<table class="parts">
+<thead><tr><th class="hl-col">rating</th><th>COUNT(*)</th></tr></thead>
+<tbody>
+<tr class="hl-row"><td class="hl-col">PG-13</td><td>3</td></tr>
+<tr class="hl-row"><td class="hl-col">PG</td><td>2</td></tr>
+</tbody>
+</table>
+```
+
+## GROUP BY makes one row per group
+
+**Predict first:** how many rows will come back?
+
+::: {.sql db="movies"}
+```sql
+SELECT rating, COUNT(*) AS movies
+FROM movies
+GROUP BY rating
+ORDER BY rating;
+```
+:::
+
+::: {.answer}
+**4 rows**, one per rating: G 1, PG 27, PG-13 30, R 25. The 83 rows collapsed into 4.
+:::
+
+## Mistake: a column that is neither grouped nor aggregated
+
+Each column in `SELECT` must be **in the GROUP BY** or **inside an aggregate**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, COUNT(*) AS movies
+FROM movies
+GROUP BY rating;
+```
+:::
+
+::: {.answer}
+**An error.** Each rating group holds many titles, and the database can't pick one. Fix it: take `title` out, or group by it.
+:::
+
+## Your turn: movies per year {.check}
+
+Change the query to count movies **per release year**, newest year last.
+
+::: {.sql db="movies"}
+```sql
+SELECT rating, COUNT(*) AS movies
+FROM movies
+GROUP BY rating
+ORDER BY rating;
+```
+
+```{.sql .solution ordered="true"}
+SELECT release_year, COUNT(*) AS movies
+FROM movies
+GROUP BY release_year
+ORDER BY release_year;
+```
+:::
+
+::: {.answer}
+Change `rating` to `release_year` in all three places. 14 rows. Only one movie each came out in 1986, 1994, and 2004.
+:::
+
+## Any aggregate can be used with GROUP BY
+
+**Predict first:** which rating has the highest average gross?
+
+::: {.sql db="movies"}
+```sql
+SELECT rating, COUNT(*) AS movies,
+       ROUND(AVG(gross_millions), 1) AS avg_gross
+FROM movies GROUP BY rating
+ORDER BY rating;
+```
+:::
+
+::: {.answer}
+**G, at 968.5**, but that group is one movie. R is lowest, at 297.9.
+:::
+
+## HAVING chooses groups
+
+::: {.sql db="movies"}
+```sql
+SELECT rating, COUNT(*) AS movies
+FROM movies
+GROUP BY rating
+HAVING COUNT(*) > 26
+ORDER BY rating;
+```
+:::
+
+::: {.answer}
+**PG (27) and PG-13 (30).** `HAVING` keeps the groups that pass. Writing `WHERE COUNT(*) > 26` instead is an error: `WHERE` works on rows, before any group exists.
+:::
+
+## WHERE chooses rows. HAVING chooses groups.
+
+| | `WHERE` | `HAVING` |
+|:--|:--|:--|
+| Chooses | rows | groups |
+| Runs | before grouping | after grouping |
+| Can test an aggregate? | No | Yes |
+
+- You can use both in one query.
+
+## Your turn: busy R-rated years {.check}
+
+Keep only years with **3 or more** R-rated movies.
+
+::: {.sql db="movies"}
+```sql
+SELECT release_year, COUNT(*) AS movies
+FROM movies WHERE rating = 'R'
+GROUP BY release_year
+ORDER BY release_year;
+```
+
+```{.sql .solution}
+SELECT release_year, COUNT(*) AS movies
+FROM movies WHERE rating = 'R'
+GROUP BY release_year
+HAVING COUNT(*) >= 3
+ORDER BY release_year;
+```
+:::
+
+::: {.answer}
+**4 years:** 2017 (3), 2019 (5), 2024 (5), 2025 (3). `WHERE` kept R movies, `GROUP BY` made years, `HAVING` kept big groups.
+:::
+
+## A query is carried out in a different order than it is written
+
+| Step | Clause | What it does |
+|--:|:--|:--|
+| 1 | `FROM` | pick the table |
+| 2 | `WHERE` | keep rows |
+| 3 | `GROUP BY` | make groups |
+| 4 | `HAVING` | keep groups |
+| 5 | `SELECT` | choose columns, and name them with `AS` |
+| 6 | `ORDER BY`, `LIMIT` | sort, then cut |
+
+- So `WHERE` can't use an aggregate (no groups yet) or an alias (not named until step 5). `ORDER BY` runs later, so it can use an alias.
+
+## Check your understanding {.check}
+
+Which query shows the studios (by `studio_id`) with at least 10 movies?
+
+A.  `SELECT studio_id FROM movies WHERE COUNT(*) >= 10;`
+B.  `SELECT studio_id FROM movies HAVING COUNT(*) >= 10;`
+C.  `SELECT studio_id, COUNT(*) FROM movies GROUP BY studio_id HAVING COUNT(*) >= 10;`
+D.  `SELECT studio_id, COUNT(*) FROM movies GROUP BY studio_id WHERE COUNT(*) >= 10;`
+
+::: {.answer}
+**C.** The test is on a group, so it goes in `HAVING`, after `GROUP BY`. A fails because `WHERE` can't use an aggregate. B has no `GROUP BY`. D puts `WHERE` in the wrong place and can't use an aggregate either.
+:::
+
+## What a count hides: the NULLs {.perspective}
+
+
+::: {.sql db="movies"}
+```sql
+SELECT rating, COUNT(*) AS movies,
+       COUNT(*) - COUNT(gross_millions) AS left_out
+FROM movies
+GROUP BY rating
+ORDER BY rating;
+```
+:::
+
+- `AVG` skips NULLs without a warning. The movies left out are not random: they are streaming releases [@wikidata]. A summary can be exact and still describe only some of the rows.
+
+## What a count hides: who chooses the groups {.perspective}
+
+- `GROUP BY` can only count the categories that someone defined. A rating is one: someone decided whether a movie is `PG` or `PG-13`.
+- Anything that doesn't fit is hidden. A form with an "Other" option, or a blank, puts everyone who doesn't fit into one group. A count of that group says how many, not who.
+- Before you trust a summary, ask: **who is in the NULLs and the "other" group, and who decided the categories?**
+
+## Exit ticket {.prompt}
+
+1. Say in one sentence when to use `WHERE` and when to use `HAVING`.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 4: Two Tables, One Answer.** The movies are in one table and the studios and actors are in others. How do the tables find each other?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Alias
+: A new name for a column in the result, set with `AS`.
+
+NULL
+: A marker for a missing value. It is not zero and not an empty piece of text.
+
+Aggregate function
+: A function that reads many rows and returns one value, such as `COUNT` or `AVG`.
+
+COUNT(*)
+: The number of rows. `COUNT(column)` counts only rows where the column is not NULL.
+
+GROUP BY
+: Sorts rows into groups by one or more columns and returns one row per group.
+
+HAVING
+: Keeps only the groups that pass a test. `WHERE` keeps rows.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain. Box office figures are rounded, and some are approximate.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

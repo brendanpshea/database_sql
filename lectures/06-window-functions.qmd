@@ -1,0 +1,564 @@
+---
+title: "Ranking and Running Totals: Window Functions and CTEs"
+subtitle: "Databases and SQL · Lecture 6"
+lecture-id: window-functions
+datasys: ["1.2"]
+---
+
+## Bell ringer {.prompt}
+
+[Think of a list that is ranked: a leaderboard, a chart of top songs, class standings. How would you work out each item's place if the list were not already sorted for you?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** a subquery is a query inside another query. The inner query runs first, and the outer query uses its answer.
+
+```sql
+SELECT title FROM movies
+WHERE gross_millions > (SELECT AVG(gross_millions) FROM movies);
+```
+
+How many values does the inner query return, and what is that value?
+
+::: {.answer}
+**One value:** the average gross of all movies. The outer query keeps the movies that grossed more than that number.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Write** a CTE (a named subquery) and use it in a query. [DataSys+ 1.2]{.objective}
+2. **Explain** the difference between `GROUP BY` and `OVER`, using row counts.
+3. **Rank** rows with `ROW_NUMBER`, `RANK`, and `DENSE_RANK`, inside groups or across a whole result. [DataSys+ 1.2]{.objective}
+4. **Compute** a running total and compare a row with the previous row or with its group. [DataSys+ 1.2]{.objective}
+
+::: {.more}
+The tags show which CompTIA DataSys+ objective an outcome prepares you for [@comptia2025datasys]. The exam calls this topic *windowing*. Writing a CTE also reinforces nested queries, which Lecture 5 introduced.
+:::
+
+# Part 1: Keeping the rows
+
+## A CTE gives a subquery a name
+
+A **common table expression (CTE)** is a subquery with a name. It is written first, after the word `WITH`. Compare the two versions.
+
+```sql
+-- Lecture 5: a subquery in FROM
+SELECT studio_id, n FROM (
+  SELECT studio_id, COUNT(*) AS n FROM movies GROUP BY studio_id
+) AS studio_counts
+WHERE n >= 7;
+```
+
+```sql
+-- Today: the same subquery as a CTE
+WITH studio_counts AS (
+  SELECT studio_id, COUNT(*) AS n FROM movies GROUP BY studio_id
+)
+SELECT studio_id, n FROM studio_counts WHERE n >= 7;
+```
+
+## Run a CTE
+
+**Predict first:** this is the second query from the last slide. How many studios have 7 or more movies?
+
+::: {.sql db="movies"}
+```sql
+WITH studio_counts AS (
+  SELECT studio_id, COUNT(*) AS n FROM movies GROUP BY studio_id
+)
+SELECT studio_id, n FROM studio_counts WHERE n >= 7;
+```
+:::
+
+::: {.answer}
+**5 studios.** Both versions give the same rows. The CTE just puts the inner query first, with a name, so the main query reads top to bottom.
+:::
+
+::: {.more}
+A CTE exists only while its query runs. Nothing is stored in the database. You can write several CTEs after one `WITH`, separated by commas, and a later one can use an earlier one.
+:::
+
+## GROUP BY turns many rows into one
+
+**Predict first:** Sony Pictures (`studio_id` 4) has 4 movies. How many rows will this show?
+
+::: {.sql db="movies"}
+```sql
+SELECT studio_id, AVG(gross_millions) AS avg_gross
+FROM movies
+WHERE studio_id = 4
+GROUP BY studio_id;
+```
+:::
+
+::: {.answer}
+**1 row.** `GROUP BY` collapses each group into a single row. The four movies are gone from the result.
+:::
+
+## What GROUP BY did to the four rows
+
+```{=html}
+<table class="parts">
+<thead><tr><th>studio_id</th><th>title</th><th class="hl-col">gross_millions</th></tr></thead>
+<tbody>
+<tr><td>4</td><td>Spider-Man: Into the Spider-Verse</td><td class="hl-col">363.8</td></tr>
+<tr><td>4</td><td>Little Women</td><td class="hl-col">218.8</td></tr>
+<tr><td>4</td><td>Spider-Man: No Way Home</td><td class="hl-col">1921.8</td></tr>
+<tr><td>4</td><td>Spider-Man: Across the Spider-Verse</td><td class="hl-col">690.0</td></tr>
+</tbody>
+</table>
+```
+
+&darr; `GROUP BY studio_id` with `AVG(gross_millions)`
+
+```{=html}
+<table class="parts">
+<thead><tr><th>studio_id</th><th class="hl-col">avg_gross</th></tr></thead>
+<tbody><tr class="hl-row"><td>4</td><td class="hl-col">798.6</td></tr></tbody>
+</table>
+```
+
+## You cannot show a title beside a collapsed group
+
+**Predict first:** we want each title *and* the average. What will happen if we just add `title`?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, AVG(gross_millions)
+FROM movies
+WHERE studio_id = 4;
+```
+:::
+
+::: {.answer}
+**An error.** An average is one number for the whole group. A title belongs to one row. The database can't put both in the same row unless the rows are kept. That is what `OVER` does.
+:::
+
+## OVER keeps every row
+
+A **window function** calculates across a set of rows but keeps each row. `OVER` makes it one. **Predict first:** how many rows?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions,
+       AVG(gross_millions) OVER () AS avg_gross
+FROM movies
+WHERE studio_id = 4;
+```
+:::
+
+::: {.answer}
+**4 rows.** Every movie is still there, with the average, 798.6, beside it. `OVER ()` means "use every row in the result". A **window** is the set of rows used for one row.
+:::
+
+## PARTITION BY makes one window per group
+
+**Predict first:** Sony (4) has 4 movies, Lionsgate (6) has 2. How many rows, and how many averages?
+
+::: {.sql db="movies"}
+```sql
+SELECT studio_id, title, gross_millions,
+       ROUND(AVG(gross_millions)
+             OVER (PARTITION BY studio_id), 1) AS studio_avg
+FROM movies
+WHERE studio_id IN (4, 6);
+```
+:::
+
+::: {.answer}
+**6 rows and 2 averages.** `PARTITION BY studio_id` splits the rows into groups, one per studio, and each row gets its own group's average: 798.6 for Sony, 392.0 for Lionsgate.
+:::
+
+## The same data both ways: compare the row counts
+
+```{=html}
+<table class="parts">
+<thead><tr><th></th><th class="hl-col">GROUP BY studio_id</th><th class="hl-col">OVER (PARTITION BY studio_id)</th></tr></thead>
+<tbody>
+<tr><td>Rows kept</td><td>one per group</td><td>every row</td></tr>
+<tr><td>Can show a title beside the average?</td><td>no</td><td>yes</td></tr>
+<tr><td>Studios 4 and 6</td><td>2 rows</td><td>6 rows</td></tr>
+</tbody>
+</table>
+```
+
+- `GROUP BY` **collapses** each group to one row.
+- `OVER (PARTITION BY ...)` **keeps** every row and adds the group's value beside it.
+
+## Count the rows of both, on the whole table
+
+**Predict first:** the table has 83 movies in 11 studios. What are the two counts?
+
+::: {.sql db="movies"}
+```sql
+WITH g AS (SELECT COUNT(*) FROM movies GROUP BY studio_id),
+     w AS (SELECT COUNT(*) OVER (PARTITION BY studio_id)
+           FROM movies)
+SELECT COUNT(*) FROM g UNION ALL SELECT COUNT(*) FROM w;
+```
+:::
+
+::: {.answer}
+**11 rows from `g` (`GROUP BY`), then 83 from `w` (`OVER`).** `UNION ALL` (Lecture 5) stacks the two counts.
+:::
+
+## Your turn: the longest movie in each studio {.check}
+
+Show each studio's **longest** runtime, named `longest`. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT studio_id, title, runtime_min,
+       AVG(runtime_min) OVER (PARTITION BY studio_id) AS average
+FROM movies
+WHERE studio_id IN (6, 8);
+```
+
+```{.sql .solution}
+SELECT studio_id, title, runtime_min,
+       MAX(runtime_min) OVER (PARTITION BY studio_id) AS longest
+FROM movies
+WHERE studio_id IN (6, 8);
+```
+:::
+
+::: {.answer}
+Replace `AVG` with `MAX`, and rename the column. Any aggregate function from Lecture 3 (`SUM`, `AVG`, `MIN`, `MAX`, `COUNT`) can go before `OVER`.
+:::
+
+## Compare each row with its group
+
+Subtract the group's average from each row to see who is above or below it.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions,
+       ROUND(gross_millions - AVG(gross_millions)
+             OVER (PARTITION BY studio_id), 1) AS vs_avg
+FROM movies
+WHERE studio_id = 7;
+```
+:::
+
+::: {.answer}
+A24 averages 82.2 million. *Ex Machina* is **45.2** below that. `GROUP BY` could not show this: it keeps no row per movie.
+:::
+
+## Check your understanding {.check}
+
+10 rows, 3 groups. How many rows come back?
+
+- Query 1: `SELECT g, AVG(x) FROM t GROUP BY g;`
+- Query 2: `SELECT g, x, AVG(x) OVER (PARTITION BY g) FROM t;`
+
+A.  Query 1: 10, Query 2: 3
+B.  Query 1: 3, Query 2: 10
+C.  Query 1: 3, Query 2: 3
+D.  Query 1: 10, Query 2: 10
+
+::: {.answer}
+**B.** `GROUP BY` returns one row per group: 3. `OVER` keeps every row: 10. A has the two swapped.
+:::
+
+## Discuss {.prompt}
+
+[A report says "the average student scored 72". A second report lists every student's score next to 72. What can you learn from the second report that the first one hides?]{.prompt-question}
+
+# Part 2: Ranking, running totals, and looking back
+
+## ORDER BY inside OVER decides who is number 1
+
+`ROW_NUMBER()` numbers the rows 1, 2, 3. **Predict first:** which Sony movie is number 1?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions,
+       ROW_NUMBER() OVER (ORDER BY gross_millions DESC) AS place
+FROM movies
+WHERE studio_id = 4;
+```
+:::
+
+::: {.answer}
+***Spider-Man: No Way Home***, the highest gross. `DESC` puts the biggest first. This `ORDER BY` orders the numbering, not the final result.
+:::
+
+## PARTITION BY restarts the numbering for each group
+
+**Predict first:** studios with 4, 2, and 6 movies. What will `place` look like?
+
+::: {.sql db="movies"}
+```sql
+SELECT studio_id, title, gross_millions,
+       ROW_NUMBER() OVER (PARTITION BY studio_id
+                          ORDER BY gross_millions DESC) AS place
+FROM movies
+WHERE studio_id IN (4, 6, 7);
+```
+:::
+
+::: {.answer}
+**1 to 4, then 1 to 2, then 1 to 6.** Each studio is ranked on its own, and all 12 rows are kept.
+:::
+
+## Ties: three ways to rank
+
+Paramount (5): two movies share 2024, so they tie.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year,
+       ROW_NUMBER() OVER (ORDER BY release_year DESC) AS row_num,
+       RANK()       OVER (ORDER BY release_year DESC) AS rnk,
+       DENSE_RANK() OVER (ORDER BY release_year DESC) AS dense
+FROM movies WHERE studio_id = 5;
+```
+:::
+
+::: {.answer}
+Look at the two 2024 rows and the row after them.
+:::
+
+## What the three functions do with a tie
+
+| Function | The two 2024 movies get | The next movie (2022) gets |
+|:--|:--|:--|
+| `ROW_NUMBER` | 1 and 2 (one is picked arbitrarily) | 3 |
+| `RANK` | 1 and 1 | **3** (a gap) |
+| `DENSE_RANK` | 1 and 1 | **2** (no gap) |
+
+- `RANK` skips numbers after a tie, like places in a race: two firsts, then a third.
+- `DENSE_RANK` never skips.
+- `ROW_NUMBER` never shows a tie. Use it only when each row needs its own number.
+
+## Check your understanding {.check}
+
+Scores of 90, 90, 80 are ranked from highest to lowest. What does `RANK()` give the 80?
+
+A.  1
+B.  2
+C.  3
+D.  It depends on the order the database picks
+
+::: {.answer}
+**C.** Two rows share first place, so the next place is third. `DENSE_RANK()` would give 2 (B). `ROW_NUMBER()` would number the rows 1, 2, 3, but which 90 gets 1 is arbitrary (D).
+:::
+
+## A window function cannot go in WHERE
+
+We want only each studio's top movie. **Predict first:** will this work?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions,
+       RANK() OVER (ORDER BY gross_millions DESC) AS place
+FROM movies
+WHERE studio_id = 4 AND place = 1;
+```
+:::
+
+::: {.answer}
+**An error: the column `place` doesn't exist.** `WHERE` is carried out before the window function runs, so the new column isn't there yet. The rank has to be calculated in one query and filtered in another.
+:::
+
+## The fix: rank in a CTE, filter outside it
+
+**Predict first:** how many rows?
+
+::: {.sql db="movies"}
+```sql
+WITH ranked AS (
+  SELECT studio_id, title, gross_millions, RANK() OVER (
+    PARTITION BY studio_id ORDER BY gross_millions DESC) AS place
+  FROM movies WHERE gross_millions IS NOT NULL
+)
+SELECT studio_id, title, gross_millions
+FROM ranked WHERE place = 1;
+```
+:::
+
+::: {.answer}
+**11 rows, one per studio.** The CTE adds `place`; the main query filters on it.
+:::
+
+::: {.more}
+`WHERE gross_millions IS NOT NULL` drops the movies with no box office figure. NULL values sort first in a descending order, so they would otherwise take first place.
+:::
+
+## Your turn: each studio's top two {.check}
+
+Keep each studio's **top two** movies. Press **Check**.
+
+::: {.sql db="movies"}
+```sql
+WITH ranked AS (
+  SELECT studio_id, title, RANK() OVER (
+    PARTITION BY studio_id ORDER BY gross_millions DESC) AS place
+  FROM movies WHERE studio_id IN (4, 6, 7))
+SELECT * FROM ranked WHERE place = 1;
+```
+
+```{.sql .solution}
+WITH ranked AS (
+  SELECT studio_id, title, RANK() OVER (
+    PARTITION BY studio_id ORDER BY gross_millions DESC) AS place
+  FROM movies WHERE studio_id IN (4, 6, 7))
+SELECT * FROM ranked WHERE place <= 2;
+```
+:::
+
+::: {.answer}
+`WHERE place <= 2;` gives 6 rows.
+:::
+
+## A running total adds up the rows so far
+
+**Predict first:** A24's movies in release order. What will the last `running_total` be?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year, gross_millions,
+       SUM(gross_millions) OVER (ORDER BY release_year)
+         AS running_total
+FROM movies WHERE studio_id = 7;
+```
+:::
+
+::: {.answer}
+**493.3**, the sum of all six. Each row's total is its own gross plus every earlier row's. `ORDER BY` inside `OVER` decides what "earlier" means. Without it, every row would show 493.3.
+:::
+
+## Your turn: Sony's running total {.check}
+
+Make `running_total` run in release order. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year, gross_millions,
+       SUM(gross_millions) OVER () AS running_total
+FROM movies
+WHERE studio_id = 4;
+```
+
+```{.sql .solution}
+SELECT title, release_year, gross_millions,
+       SUM(gross_millions) OVER (ORDER BY release_year) AS running_total
+FROM movies
+WHERE studio_id = 4;
+```
+:::
+
+::: {.answer}
+Put `ORDER BY release_year` inside `OVER (...)`. The totals are 363.8, 582.6, 2504.4, and 3194.4.
+:::
+
+::: {.more}
+Running totals are how you see a balance after each purchase, or sales so far this year. The rows with the same `release_year` would share a total in the default setup. Lecture 3's `SUM` ignores NULL values here too.
+:::
+
+## LAG reads the previous row
+
+`LAG(column)` returns the value from the row before. **Predict first:** what is the first row's `previous_gross`?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year, gross_millions,
+       LAG(gross_millions) OVER (ORDER BY release_year) AS previous_gross
+FROM movies
+WHERE studio_id = 4;
+```
+:::
+
+::: {.answer}
+**NULL.** The first row has nothing before it. *Little Women* shows 363.8, the gross of the movie before it. Subtract the two to see the change.
+:::
+
+## Your turn: A24's change in runtime {.check}
+
+Show the **previous movie's runtime**, in release order. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year, runtime_min,
+       runtime_min AS previous_runtime
+FROM movies
+WHERE studio_id = 7;
+```
+
+```{.sql .solution}
+SELECT title, release_year, runtime_min,
+       LAG(runtime_min) OVER (ORDER BY release_year) AS previous_runtime
+FROM movies
+WHERE studio_id = 7;
+```
+:::
+
+::: {.answer}
+`LAG(runtime_min) OVER (ORDER BY release_year)`. *Moonlight* shows 108, the runtime of *Ex Machina*.
+:::
+
+## Discuss {.prompt}
+
+[A streaming site shows "Top 10 in your country today". Which would you choose to number the list, `ROW_NUMBER`, `RANK`, or `DENSE_RANK`, if two titles tie for third? What would viewers see?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+[Unit 1 gave you five tools: `WHERE`, `GROUP BY`, joins, subqueries, and window functions. Pick two, and say which kind of question each one answers best.]{.prompt-question}
+
+## Coming up next
+
+**Unit 2, Lecture 7: Designing a Database.** A record store keeps everything in one giant spreadsheet. Where do you start when you build a database yourself?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Common table expression (CTE)
+: A subquery with a name, written first after `WITH`, that the main query can use like a table.
+
+Window function
+: A calculation across a set of rows that keeps every row in the result.
+
+Window
+: The set of rows a window function looks at for one row.
+
+`OVER`
+: The word that turns a function into a window function and says which rows it uses.
+
+`PARTITION BY`
+: Splits the rows into groups for a window function, without collapsing them.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+`ROW_NUMBER`
+: Gives each row a different number, 1, 2, 3, in the order set inside `OVER`.
+
+`RANK`
+: Gives tied rows the same place, then skips numbers after them.
+
+`DENSE_RANK`
+: Gives tied rows the same place, and never skips numbers.
+
+Running total
+: A sum that grows row by row, adding each row to all the rows before it.
+
+`LAG`
+: A window function that returns a value from the previous row.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain. Box office figures are rounded, and some are approximate.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

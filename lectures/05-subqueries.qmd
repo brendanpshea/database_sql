@@ -1,0 +1,507 @@
+---
+title: "Queries Inside Queries: Subqueries and Set Operations"
+subtitle: "Databases and SQL · Lecture 5"
+lecture-id: subqueries
+datasys: ["1.2"]
+---
+
+## Bell ringer {.prompt}
+
+[You want the movies that earned more than the average movie. What two things do you need to find out, and which one do you need first?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** a **join** combines rows from two tables by matching a foreign key to a primary key.
+
+One studio, Focus Features, has no movies. Which join keeps it in the result, and which join drops it?
+
+::: {.answer}
+**`LEFT JOIN` from `studios` keeps it**, with empty values where the movie columns would be. **`INNER JOIN`** drops it, because it keeps only rows that have a match.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Write** a query that uses another query to supply a value or a list of values. [DataSys+ 1.2]{.objective}
+2. **Run** the inner query alone to check it before running the whole query.
+3. **Choose** between `IN`, `NOT IN`, and `EXISTS`, and explain why `NOT IN` can return nothing.
+4. **Combine** two results with `UNION`, `INTERSECT`, or `EXCEPT`.
+5. **Decide** when a join and a subquery give the same answer.
+
+::: {.more}
+Nested queries are part of the DQL (data query language) objective in CompTIA DataSys+ [@comptia2025datasys]. This lecture also reinforces joins and set-based thinking.
+:::
+
+# Part 1: Subqueries that return values
+
+## Some questions need two steps
+
+Movies above the average: **step 1** find the average gross, **step 2** keep the movies above it.
+
+**Predict:** will step 1 return one row or many?
+
+::: {.sql db="movies"}
+```sql
+SELECT AVG(gross_millions) FROM movies;
+```
+:::
+
+::: {.answer}
+**One row: about 640.36** (millions of dollars). `AVG` skips the 4 movies with no gross, as in Lecture 3.
+:::
+
+## A subquery is a query inside another query
+
+**Predict:** how many movies are above 640.36?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions
+FROM movies
+WHERE gross_millions > (SELECT AVG(gross_millions) FROM movies);
+```
+:::
+
+::: {.answer}
+**31 movies.** The part in parentheses is the **subquery** (the **inner query**). It runs first and hands back one number. The rest is the **outer query**.
+:::
+
+## Habit: run the inner query alone first
+
+1. Copy the part inside the parentheses.
+2. Run it by itself. Look at what it returns.
+3. Put it back in the parentheses and run the whole query.
+
+- Typing `640.36` by hand would work today. It would be wrong once a movie was added. A subquery works out the number each time.
+- Here the inner query returned **one value**, so `>` can compare with it.
+
+## Your turn: longer than average {.check}
+
+Show the title and runtime of every movie longer than the average runtime. Run the inner query alone first. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, runtime_min FROM movies;
+```
+
+```{.sql .solution}
+SELECT title, runtime_min
+FROM movies
+WHERE runtime_min > (SELECT AVG(runtime_min) FROM movies);
+```
+:::
+
+::: {.answer}
+**40 movies.** The inner query `SELECT AVG(runtime_min) FROM movies` returns one number, about 125.4. Everything else is the same shape as the gross query.
+:::
+
+## Mistake: an aggregate can't go straight in WHERE
+
+You may try to skip the subquery. Run this and read the error.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions
+FROM movies
+WHERE gross_millions > AVG(gross_millions);
+```
+:::
+
+- `WHERE` looks at one row at a time. An average needs every row, so `WHERE` can't compute it.
+- **Fix:** put the average in a subquery, as two slides ago.
+
+## Mistake: the subquery returned many values
+
+**Predict:** the inner query asks for the gross of 2019 movies. Will `>` accept that?
+
+::: {.sql db="movies"}
+```sql
+SELECT title
+FROM movies
+WHERE gross_millions > (SELECT gross_millions FROM movies WHERE release_year = 2019);
+```
+:::
+
+- `>` compares with **one** value, and the inner query returned several. Run the inner query alone and you can see it.
+- **Fix:** make the inner query return one value, for example with `MAX(gross_millions)`, or use `IN` (next).
+
+## Check your understanding {.check}
+
+Which query shows the movies shorter than the average runtime?
+
+A.  `... WHERE runtime_min < AVG(runtime_min);`
+B.  `... WHERE runtime_min < (SELECT runtime_min FROM movies);`
+C.  `... WHERE runtime_min < (SELECT AVG(runtime_min) FROM movies);`
+D.  `... WHERE (SELECT AVG(runtime_min) FROM movies) < title;`
+
+::: {.answer}
+**C.** The inner query returns one number, and each movie's runtime is compared with it. A puts an aggregate in `WHERE`. B's inner query returns 83 values. D compares a number with a title.
+:::
+
+## A subquery can return a list, and IN checks it
+
+Which studios were founded before 1920? Run the inner query alone first.
+
+::: {.sql db="movies"}
+```sql
+SELECT studio_id FROM studios WHERE founded < 1920;
+```
+:::
+
+::: {.answer}
+**Two rows: 3 and 5.** One column, several rows: a list. `IN` from Lecture 2 can check a movie's `studio_id` against it.
+:::
+
+## Now the whole query
+
+**Predict:** how many movies will this show?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, studio_id
+FROM movies
+WHERE studio_id IN (SELECT studio_id FROM studios WHERE founded < 1920);
+```
+:::
+
+::: {.answer}
+**16 movies,** all from studios 3 and 5. Without a subquery you would have to look up the studios yourself and type `IN (3, 5)`.
+:::
+
+## Your turn: newer studios {.check}
+
+Change the query to show movies from studios founded **after 1990**. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title, studio_id
+FROM movies
+WHERE studio_id IN (SELECT studio_id FROM studios WHERE founded < 1920);
+```
+
+```{.sql .solution}
+SELECT title, studio_id
+FROM movies
+WHERE studio_id IN (SELECT studio_id FROM studios WHERE founded > 1990);
+```
+:::
+
+::: {.answer}
+**20 movies.** Only the inner query's condition changed: `founded > 1990`.
+:::
+
+## NOT IN should find the movies that are not an earlier movie
+
+`sequel_to` holds the earlier movie that a sequel continues. We want every movie that **no** other movie continues. **Predict:** about how many?
+
+::: {.sql db="movies"}
+```sql
+SELECT title
+FROM movies
+WHERE movie_id NOT IN (SELECT sequel_to FROM movies);
+```
+:::
+
+::: {.answer}
+**Zero rows.** That can't be right: only 11 movies have an earlier movie in the table. Run the inner query alone to find out why.
+:::
+
+## The inner query returns NULL
+
+Most movies are not sequels, so most `sequel_to` values are NULL. Here are the first rows, largest first.
+
+::: {.sql db="movies"}
+```sql
+SELECT sequel_to FROM movies ORDER BY sequel_to DESC;
+```
+:::
+
+- `movie_id NOT IN (6, 28, ..., NULL)` asks whether `movie_id` differs from NULL too. As in Lecture 3, "unknown" is never true or false. So no row passes.
+
+## Fix: leave the NULLs out of the list
+
+::: {.sql db="movies"}
+```sql
+SELECT title
+FROM movies
+WHERE movie_id NOT IN (SELECT sequel_to FROM movies WHERE sequel_to IS NOT NULL);
+```
+:::
+
+::: {.answer}
+**72 movies** (83 minus the 11 that have a sequel). Rule: if the inner query might return NULL, filter with `IS NOT NULL` before using `NOT IN`.
+:::
+
+## Check your understanding {.check}
+
+A `NOT IN` query returns no rows, though you expect many. What should you check first?
+
+A.  Whether the inner query returns any NULL values.
+B.  Whether `NOT IN` is spelled in capitals.
+C.  Whether the outer query has an `ORDER BY`.
+D.  Whether the table has more than 50 rows.
+
+::: {.answer}
+**A.** One NULL in the list makes `NOT IN` return nothing. Capitals (B) never matter, and `ORDER BY` (C) changes order, not which rows appear.
+:::
+
+## A subquery in FROM is a table you make on the spot
+
+The inner query gives one row per studio. The outer query averages them.
+
+::: {.sql db="movies"}
+```sql
+SELECT ROUND(AVG(avg_gross), 1) AS typical_studio
+FROM (SELECT studio_id, AVG(gross_millions) AS avg_gross
+      FROM movies
+      GROUP BY studio_id) AS per_studio;
+```
+:::
+
+::: {.answer}
+**379.6,** not the 640.4 average over all movies. Name the inner table (`AS per_studio`); some systems require it.
+:::
+
+## Your turn: movies per studio {.check}
+
+The query below is the inner query alone: movies per studio. Wrap it in a `FROM` subquery to show the **average number of movies per studio**, rounded to 1 decimal. Press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT studio_id, COUNT(*) AS n FROM movies GROUP BY studio_id;
+```
+
+```{.sql .solution}
+SELECT ROUND(AVG(n), 1)
+FROM (SELECT studio_id, COUNT(*) AS n FROM movies GROUP BY studio_id) AS per_studio;
+```
+:::
+
+::: {.answer}
+**7.5.** Only 11 studios appear, because Focus Features has no movies, so 83 movies over 11 studios.
+:::
+
+# Part 2: Per-row questions and set operations
+
+## A correlated subquery runs once for each row
+
+Which movies earned more than the average **for their own studio**?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, gross_millions
+FROM movies AS m
+WHERE gross_millions > (SELECT AVG(gross_millions)
+                        FROM movies
+                        WHERE studio_id = m.studio_id);
+```
+:::
+
+::: {.answer}
+**28 movies.** The inner query uses `m.studio_id` from the outer row, so it is a **correlated subquery**. It can't run alone.
+:::
+
+::: {.more}
+To check a correlated subquery, fix the outer row yourself: replace `m.studio_id` with a real value such as `1` and run the inner query alone. `SELECT ROUND(AVG(gross_millions), 1) FROM movies WHERE studio_id = 1;` returns 1170.4, the number each Walt Disney Studios movie is compared with.
+:::
+
+## EXISTS asks whether the inner query returns any row
+
+**Predict:** which studio will this show?
+
+::: {.sql db="movies"}
+```sql
+SELECT name
+FROM studios AS s
+WHERE NOT EXISTS (SELECT 1
+                  FROM movies AS m
+                  WHERE m.studio_id = s.studio_id);
+```
+:::
+
+::: {.answer}
+**Focus Features,** the same answer as last time's `LEFT JOIN`. `EXISTS` is true when the inner query returns at least one row. `SELECT 1` is enough: only whether a row exists matters.
+:::
+
+## A join and a subquery can give the same answer
+
+Movies from studios founded before 1920, with a join:
+
+::: {.sql db="movies"}
+```sql
+SELECT m.title, m.studio_id
+FROM movies AS m
+INNER JOIN studios AS s ON s.studio_id = m.studio_id
+WHERE s.founded < 1920;
+```
+:::
+
+::: {.answer}
+**16 movies,** the same as the `IN` query. A join is handy when you need columns from both tables. A subquery is handy when you only need to test the other table.
+:::
+
+## But they do not always match
+
+**Predict:** this join lists every studio that has a movie. How many rows?
+
+::: {.sql db="movies"}
+```sql
+SELECT s.name
+FROM studios AS s
+INNER JOIN movies AS m ON m.studio_id = s.studio_id;
+```
+:::
+
+::: {.answer}
+**83 rows,** one per movie, with each studio repeated. `EXISTS` gave 11 studios, each once. A join repeats a row for every match. A subquery only asks whether a match exists.
+:::
+
+## UNION stacks two results and removes duplicates
+
+A **set operation** combines two whole results. Both need the **same number of columns** with matching kinds of data.
+
+::: {.sql db="movies"}
+```sql
+SELECT person_id FROM credits WHERE job = 'director'
+UNION
+SELECT person_id FROM credits WHERE job = 'actor';
+```
+:::
+
+::: {.answer}
+**231 rows,** one per person. The 85 directors and 149 actors total 234, so 3 people are in both lists and appear once.
+:::
+
+## UNION ALL keeps every row
+
+**Predict:** more rows than 231, or fewer?
+
+::: {.sql db="movies"}
+```sql
+SELECT person_id FROM credits WHERE job = 'director'
+UNION ALL
+SELECT person_id FROM credits WHERE job = 'actor';
+```
+:::
+
+::: {.answer}
+**330 rows,** one per credit. Someone with five movies appears five times. `UNION ALL` is faster because it skips the duplicate check, so use it when you want every row.
+:::
+
+## INTERSECT keeps only what is in both
+
+Who both directs and acts?
+
+::: {.sql db="movies"}
+```sql
+SELECT name
+FROM people
+WHERE person_id IN (
+  SELECT person_id FROM credits WHERE job = 'director'
+  INTERSECT
+  SELECT person_id FROM credits WHERE job = 'actor');
+```
+:::
+
+::: {.answer}
+**Bradley Cooper, John Krasinski, and Jon Favreau.** The inner query finds their ids; the outer query turns ids into names.
+:::
+
+## EXCEPT keeps what is in the first result and not the second
+
+Directors who never act:
+
+::: {.sql db="movies"}
+```sql
+SELECT person_id FROM credits WHERE job = 'director'
+EXCEPT
+SELECT person_id FROM credits WHERE job = 'actor';
+```
+:::
+
+::: {.answer}
+**82 rows:** the 85 directors minus the 3 who also act. Order matters: swapping the two parts would list actors who never direct.
+:::
+
+## Your turn: 2019 movies that are not rated R {.check}
+
+The query shows 2019 movies. Add `EXCEPT` and a second query so the result leaves out R-rated movies. Press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT title FROM movies WHERE release_year = 2019;
+```
+
+```{.sql .solution}
+SELECT title FROM movies WHERE release_year = 2019
+EXCEPT
+SELECT title FROM movies WHERE rating = 'R';
+```
+:::
+
+::: {.answer}
+**5 movies.** The second query lists every R-rated title, and `EXCEPT` removes those from the first list.
+:::
+
+## Discuss {.prompt}
+
+[A join and a subquery can give the same answer. Which one would you rather read, and which would you rather write? When might the other one be the safer choice?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+1. One thing you learned today.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 6: Ranking and Running Totals.** A subquery can be hard to read when it is nested three deep. How do you name a step and reuse it, and how do you rank each studio's movies without losing any rows?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Subquery
+: A query written inside another query, usually in parentheses.
+
+Inner query
+: The subquery. It supplies a value, a list, or a table to the outer query.
+
+Outer query
+: The query that contains a subquery and uses what it returns.
+
+Correlated subquery
+: A subquery that uses a column from the outer query's current row, so it runs once per row.
+
+EXISTS
+: A test that is true when the inner query returns at least one row.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Set operation
+: A command that combines two whole query results into one.
+
+UNION
+: Combines two results and removes duplicate rows. `UNION ALL` keeps them.
+
+INTERSECT
+: Keeps only the rows that appear in both results.
+
+EXCEPT
+: Keeps the rows in the first result that are not in the second.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain. Box office figures are rounded, and some are approximate.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

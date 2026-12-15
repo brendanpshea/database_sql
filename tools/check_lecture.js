@@ -64,6 +64,7 @@ server.listen(0, async () => {
     const over = info.h > 721;
     if (over) bad++;
     console.log(String(i + 1).padStart(2), over ? `OVERFLOW by ${info.h - 720}px` : "ok", "|", info.title.slice(0, 60), note.slice(0, 400));
+    if (shots) await page.waitForTimeout(350);          // let click-reveals finish fading in
     if (shots && (want.length === 0 || want.includes(i + 1))) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `slide-${String(i + 1).padStart(2, "0")}.png`) }); }
     await page.evaluate("Reveal.next()"); await page.waitForTimeout(60);
   }
