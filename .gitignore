@@ -28,3 +28,12 @@ case_studies/*.html
 
 old_case_studies/
 node_modules/
+
+# CompTIA's objectives PDF prohibits redistribution; curriculum/objectives.yml is our working copy.
+CompTIA*.pdf
+
+# Quarto
+.quarto/
+_site/
+/.quarto/
+**/*.quarto_ipynb

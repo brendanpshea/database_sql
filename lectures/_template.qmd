@@ -1,0 +1,175 @@
+---
+# LECTURE TEMPLATE. Copy to lectures/NN-<lecture-id>.qmd (the id is in curriculum/outline.yml).
+# lectures/01-what-is-a-database.qmd is the worked example: read it before writing one.
+#
+# One source, two outputs:
+#   slides   NN-<id>.html        for class. Slides carry themselves: no speaker notes.
+#   reading  NN-<id>.notes.html  the same slides as a page, plus ::: {.more} blocks
+#                                with depth that would crowd a slide.
+#
+# Who it is for: an 18-year-old who has never used a database and may never have
+# programmed. Assume nothing that an earlier lecture has not taught.
+#
+# Budget: under 40 slides, one class meeting.
+#   Opening (3-4)    title, bell ringer, where we left off (from Lecture 2), outcomes
+#   Part 1 (10-14)   content, runners, a check
+#   Middle (1)       discussion question
+#   Part 2 (10-14)   content, runners, a check; the history or ethics segment, if
+#                    curriculum/outline.yml lists one for this lecture
+#   Closing (6-8)    discussion, exit ticket, coming up next, glossary, references, credits
+#
+# Rules:
+#   - Teach plainly. No metaphors, no story framing, no characters. Pop culture is the
+#     DATA (movies, songs), never the explanation.
+#   - Run something early: a query the student runs within the first ten minutes.
+#   - Predict, run, modify. Ask for a prediction before a query is run; follow a worked
+#     query with a "Your turn" that changes it and has a Check button.
+#   - One new idea per slide. Slide titles state the takeaway as a sentence
+#     ("A row is one thing"), not a topic ("Rows").
+#   - Every slide must fit 1280x720 with its runner's result showing. Keep text short
+#     around a runner; the result table shrinks to fit but needs about three rows.
+#   - Use the lecture's dataset (outline.yml `dataset`). The movie database is described
+#     in data/movies/README.md, with the properties each lecture can rely on. Check every
+#     query and every number you state against the real data (tests/ shows how).
+#   - Runners on one page share one database, in slide order. A slide that changes data
+#     must still make sense if an earlier slide was skipped; "Reset database" restores it.
+#   - Spell out each acronym the first time, and add it to the glossary. The lecture's
+#     acronyms are listed in outline.yml.
+#   - No career slides and no troubleshooting tickets in this course.
+#   - Cite with [@key] from refs.bib. Do not state a fact you cannot cite or compute.
+title: "Lecture Title: What the Student Will Be Able to Do"
+subtitle: "Databases and SQL · Lecture 00"
+lecture-id: lecture-id         # this lecture's id in curriculum/outline.yml
+datasys: ["0.0"]               # the DataSys+ objectives it teaches (its primary items)
+---
+
+## Bell ringer {.prompt}
+
+<!-- Open-ended, from students' own experience, no single right answer. -->
+
+[A question every student can say something about.]{.prompt-question}
+
+## Where we left off
+
+<!-- Skip in Lecture 1. One sentence, then one retrieval question about last time. -->
+
+**Last time:** one sentence.
+
+A quick question about it?
+
+::: {.answer}
+The short answer.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Verb** something observable. [DataSys+ 0.0]{.objective}
+2. **Verb** something else.
+
+# Part 1: Name
+
+## The title states the takeaway
+
+- A short point.
+- Another.
+
+::: {.more}
+Depth for the reading page only.
+:::
+
+## A query the student runs
+
+**Predict first:** what will this show?
+
+::: {.sql db="movies"}
+```sql
+SELECT title, release_year FROM movies;
+```
+:::
+
+::: {.answer}
+What it shows, and why.
+:::
+
+## Your turn: say what to change
+
+Change the query so it does something specific. Then press **Check**.
+
+<!-- The first block is what the student starts with. The .solution block is hidden; Check
+compares the student's result with its result. Add ordered="true" to the div when the
+order of rows matters. -->
+
+::: {.sql db="movies"}
+```sql
+SELECT title FROM movies;
+```
+
+```{.sql .solution}
+SELECT title, runtime_min FROM movies;
+```
+:::
+
+::: {.answer}
+`SELECT title, runtime_min FROM movies;` and one sentence on why.
+:::
+
+## Check your understanding {.check}
+
+An exam-style question?
+
+A.  Option
+B.  Option
+C.  Option
+D.  Option
+
+::: {.answer}
+**B.** Why B, and why the most tempting wrong answer is wrong.
+:::
+
+## Discuss {.prompt}
+
+[A question with more than one defensible answer.]{.prompt-question}
+
+# Part 2: Name
+
+## History or ethics: the title states the point {.perspective}
+
+<!-- Only if outline.yml lists a perspective for this lecture. Cited facts only. -->
+
+- What happened, or what the dilemma is.
+- Why it matters for databases today.
+
+## Exit ticket {.prompt}
+
+[One thing to answer in a sentence before leaving.]{.prompt-question}
+
+## Coming up next
+
+- What the next lecture is about, as a question.
+
+# Review
+
+## Glossary {.glossary-slide}
+
+<!-- About eight terms to a slide; continue on "Glossary (continued)". -->
+
+::: {.glossary}
+Term
+: A one-sentence meaning in plain words.
+
+Acronym (ACR)
+: Spelled out, then what it means.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

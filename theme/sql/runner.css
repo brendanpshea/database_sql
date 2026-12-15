@@ -1,0 +1,99 @@
+/* The SQL runner (theme/sql/runner.js). Colors come from --sql-* variables, set for the
+   slides in theme/slides.scss and for the reading pages in theme/reading.scss. */
+
+.sql-runner {
+  margin: 0.4em 0;
+  text-align: left;
+  font-size: 0.75em;
+}
+
+.sql-runner .sql-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.45em 0.6em;
+  border: 2px solid var(--sql-line);
+  border-radius: 6px;
+  background: var(--sql-input-bg);
+  color: var(--sql-ink);
+  font-family: "Atkinson Hyperlegible Mono", Consolas, monospace;
+  font-size: 1em;
+  line-height: 1.35;
+  resize: vertical;
+  tab-size: 2;
+}
+.sql-runner .sql-editor:focus { outline: 3px solid var(--sql-accent); outline-offset: 1px; }
+
+.sql-runner .sql-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin: 0.35em 0;
+}
+.sql-runner button {
+  padding: 0.2em 0.9em;
+  border: 2px solid var(--sql-accent);
+  border-radius: 6px;
+  background: var(--sql-accent);
+  color: var(--sql-on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sql-runner button.sql-check { background: transparent; color: var(--sql-accent); }
+.sql-runner button.sql-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--sql-muted);
+  font-weight: 400;
+  font-size: 0.8em;
+  text-decoration: underline;
+  padding: 0.2em 0.3em;
+}
+.sql-runner button:disabled { opacity: 0.5; cursor: wait; }
+.sql-runner button:focus-visible { outline: 3px solid var(--sql-ink); outline-offset: 2px; }
+.sql-runner .sql-status { flex: 1; color: var(--sql-muted); font-size: 0.85em; }
+
+.sql-runner .sql-table-wrap {
+  max-height: 11.5em;
+  overflow: auto;
+  border: 1px solid var(--sql-line);
+  border-radius: 6px;
+}
+.sql-runner table.sql-table {
+  margin: 0;
+  width: auto;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.sql-runner .sql-table th {
+  position: sticky;
+  top: 0;
+  background: var(--sql-bg);
+  color: var(--sql-accent);
+  text-align: left;
+  border-bottom: 2px solid var(--sql-line);
+}
+.sql-runner .sql-table th,
+.sql-runner .sql-table td { padding: 0.1em 0.8em; white-space: nowrap; }
+.sql-runner .sql-table td { border-bottom: 1px solid var(--sql-bg); }
+.sql-runner .sql-table td.sql-num { text-align: right; font-variant-numeric: tabular-nums; }
+.sql-runner .sql-table td.sql-null { color: var(--sql-muted); font-style: italic; }
+
+.sql-runner .sql-error {
+  overflow: auto;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  border-left: 6px solid var(--sql-no);
+  background: var(--sql-bg);
+  color: var(--sql-ink);
+  font-family: "Atkinson Hyperlegible Mono", Consolas, monospace;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+  box-shadow: none;
+  width: auto;
+}
+.sql-runner .sql-verdict { margin: 0 0 0.3em; font-weight: 700; }
+.sql-runner .sql-ok { color: var(--sql-ok); }
+.sql-runner .sql-not-yet { color: var(--sql-close); }

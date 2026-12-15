@@ -1,0 +1,226 @@
+/*-- scss:defaults --*/
+
+// Atkinson Hyperlegible was designed for readers with low vision.
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap");
+
+// Pixel Codex palette (images/style-guide.md). The *-text variants are lightened
+// so text clears WCAG AA contrast (4.5:1) on the slide background; checked ratios
+// range from 4.9 (violet) to 10.7 (parchment).
+$codex-indigo: #2D2C42;          // the indigo Gemini actually renders, so tiles blend in
+$codex-indigo-raised: #3B3A55;   // boxes; violet and red text are too dim on it
+$codex-parchment: #F1E4C3;
+$codex-gold: #F2B544;
+$codex-cyan: #4CD3E6;
+$codex-moss: #6BBF59;
+$codex-ember-text: #F07A66;
+$codex-violet-text: #A98BF0;
+$codex-slate-text: #9AA7BC;
+
+$body-bg: $codex-indigo;
+$body-color: $codex-parchment;
+$link-color: $codex-cyan;
+$font-family-sans-serif: "Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif;
+$font-family-monospace: "Atkinson Hyperlegible Mono", Consolas, monospace;
+$presentation-heading-font: $font-family-sans-serif;
+$presentation-heading-color: $codex-gold;
+$presentation-heading-font-weight: 700;
+$presentation-font-size-root: 37px;
+$presentation-h2-font-size: 1.4em;
+$presentation-title-slide-text-align: left;
+$code-block-bg: $codex-indigo-raised;
+$code-color: $codex-cyan;
+$selection-bg: $codex-cyan;
+
+/*-- scss:rules --*/
+
+.reveal .footer,
+.reveal .slide-number {
+  color: $codex-slate-text;
+}
+
+// The menu button and slide number sit in the empty band reveal leaves around the
+// slide (margin: 0.08 in _quarto.yml: at least 4% of the window on each side and
+// below), so they never cover a slide's last line, whatever the window's shape.
+// The menu icon is left of the slide; the slide number is in the corner below it.
+body .reveal .slide-menu-button {
+  left: 3px;
+  bottom: 3px;
+  .fas.fa-bars::before {
+    width: 22px;
+    height: 22px;
+    background-size: 22px 22px;
+  }
+}
+.reveal .slide-number {
+  right: 3px;
+  bottom: 3px;
+  padding: 3px 4px;
+  font-size: 11px;
+}
+
+// The title slide is #title-slide, or section.quarto-title-block when it has
+// background art. When it has art, keep its text to the left, clear of the art.
+.reveal .slides :is(#title-slide, section.quarto-title-block) {
+  &[data-background-image] > *, .has-art > * { max-width: 54%; }
+  .title { color: $codex-gold; }
+  .subtitle { color: $codex-cyan; }
+  .quarto-title-author-name, .date { color: $codex-parchment; }
+}
+
+// Answer choices (A, B, C, D). HTML matches type="a" without regard to case, and
+// Chromium ignores the case-sensitive "s" selector flag, so the filter wraps these
+// lists in .upper-alpha instead.
+.reveal .slides .upper-alpha > ol { list-style-type: upper-alpha; }
+
+// Each kind of slide gets an accent on its title, so students learn the rhythm:
+// discussion (cyan), check (gold), perspective (violet).
+.reveal section.prompt h2 { color: $codex-cyan; }
+.reveal section.check h2 { color: $codex-gold; }
+.reveal section.perspective h2 { color: $codex-violet-text; }
+.reveal section:is(.prompt, .check, .perspective) h2 {
+  border-bottom: 4px solid currentColor;
+  padding-bottom: 0.15em;
+}
+
+// A small label above a question, e.g. "Quick check".
+.reveal .kicker {
+  color: $codex-cyan;
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.reveal p:has(> .kicker) { margin-bottom: 0.1em; }
+
+// The recap on "Where we left off": context, so quieter than new material.
+.reveal .last-time {
+  margin-bottom: 1em;
+  padding: 0.45em 0.9em;
+  border-left: 6px solid $codex-slate-text;
+  background: $codex-indigo-raised;
+  font-size: 0.85em;
+}
+
+// A question set apart from the text. On a discussion slide (.prompt) it is the
+// whole slide, so it can afford larger type.
+.reveal section.prompt .prompt-question { font-size: 1.4em; }
+.reveal .prompt-question {
+  font-size: 1.15em;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.reveal :is(.answer, .exam-tip) {
+  margin-top: 0.9em;
+  padding: 0.5em 0.9em;
+  background: $codex-indigo-raised;
+  border-left: 6px solid;
+  font-size: 0.8em;
+}
+.reveal .answer { border-color: $codex-moss; }
+.reveal .exam-tip { border-color: $codex-gold; }
+
+.reveal .objective {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0.05em 0.55em;
+  border-radius: 0.7em;
+  background: $codex-indigo-raised;
+  color: $codex-slate-text;
+  font-size: 0.6em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+// Short lists (answers, comparisons) in two columns: ::: {.two-col}. A grid keeps
+// the rows aligned (CSS columns drifted), reading left to right, top to bottom.
+.reveal .two-col :is(ul, ol) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3em 2em;
+  margin: 0 0 0 1em;
+}
+
+.reveal .glossary {
+  font-size: 0.8em;
+  dt { color: $codex-gold; font-weight: 700; margin-top: 0.45em; }
+  dd { margin-left: 1.2em; }
+}
+
+// Tables: compact, with a cyan header row. Wrap a table in ::: {.numbers} to set its
+// cells after the first column (which holds labels) in the monospaced face, so binary
+// and hex digits line up column by column.
+.reveal table {
+  margin: 0.3em auto;
+  font-size: 0.75em;
+  border-collapse: collapse;
+  th { color: $codex-cyan; border-bottom: 3px solid $codex-slate-text; }
+  th, td { padding: 0.12em 0.7em; }
+  td { border-bottom: 1px solid $codex-indigo-raised; }
+}
+.reveal .numbers td:not(:first-child) { font-family: $font-family-monospace; }
+
+// Worked examples (::: {.steps}, revealed a row at a time): larger, and aligned
+// with the "Example" label above them rather than centered.
+.reveal .steps table {
+  margin-left: 0;
+  font-size: 0.85em;
+}
+
+// A table inside a revealed answer: the answer box already shrinks its text.
+.reveal .answer table {
+  margin-left: 0;
+  font-size: 1em;
+}
+
+.reveal figcaption,
+.reveal .figure-caption {
+  color: $codex-slate-text;
+  font-size: 0.6em;
+}
+
+// A product listing or spec sheet that a problem works from: ::: {.listing}
+.reveal .listing {
+  margin: 0 0 0.5em;
+  padding: 0.3em 0.8em;
+  border: 2px solid $codex-slate-text;
+  border-radius: 6px;
+  font-size: 0.75em;
+  p { margin: 0.25em 0; }
+}
+
+// The SQL runner (theme/sql/runner.js; its layout is in theme/sql/runner.css).
+.reveal {
+  --sql-bg: #{$codex-indigo-raised};
+  --sql-input-bg: #23223A;
+  --sql-ink: #{$codex-parchment};
+  --sql-muted: #{$codex-slate-text};
+  --sql-line: #{$codex-slate-text};
+  --sql-accent: #{$codex-cyan};
+  --sql-on-accent: #{$codex-indigo};
+  --sql-ok: #{$codex-moss};
+  --sql-close: #{$codex-gold};
+  --sql-no: #{$codex-ember-text};
+}
+
+// SQL shown but not run (a fenced ```sql block): large enough to read from the back row.
+.reveal pre.sourceCode { font-size: 0.75em; width: 100%; box-shadow: none; }
+.reveal pre.sourceCode code { padding: 0.5em 0.8em; max-height: none; }
+
+// A table's source line: [Rated speeds from ... [@key]]{.source-line}
+.reveal .source-line {
+  display: block;
+  margin-top: 0.2em;
+  color: $codex-slate-text;
+  font-size: 0.55em;
+}
+
+// The "parts of a table" figure (Lecture 1): one row and one column picked out.
+.reveal table.parts {
+  margin-bottom: 0.6em;
+  .hl-col { background: rgba($codex-cyan, 0.16); }
+  tr.hl-row td { border-top: 3px solid $codex-gold; border-bottom: 3px solid $codex-gold; }
+  tr.hl-row td:first-child { border-left: 3px solid $codex-gold; }
+  tr.hl-row td:last-child { border-right: 3px solid $codex-gold; }
+}

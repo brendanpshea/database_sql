@@ -1,0 +1,446 @@
+---
+title: "What Is a Database? Tables, Rows, and Your First Query"
+subtitle: "Databases and SQL · Lecture 1"
+lecture-id: what-is-a-database
+datasys: ["1.2"]
+---
+
+## Bell ringer {.prompt}
+
+[Think of the last thing you looked up on a screen: a grade, a bus time, a price, a song. Where do you think that information was actually being kept?]{.prompt-question}
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Identify** the rows, columns, and values in a table.
+2. **Run** a query that shows chosen columns from a table. [DataSys+ 1.2]{.objective}
+3. **Explain** what a database and a database management system are, and how they differ from a spreadsheet.
+4. **Name** the four things you can do with data (create, read, update, delete) and the SQL word for each. [DataSys+ 1.2]{.objective}
+
+::: {.more}
+The tags show which CompTIA DataSys+ exam objective an outcome prepares you for [@comptia2025datasys]. DataSys+ is written for people who already work with databases, so this course builds up to it a step at a time.
+:::
+
+# Part 1: Tables
+
+## A table holds one kind of thing
+
+This table is called `studios`. It holds movie studios, and nothing else.
+
+| studio_id | name | founded | headquarters |
+|--:|:--|--:|:--|
+| 1 | Walt Disney Studios | 1923 | Burbank, California |
+| 2 | Warner Bros. | 1923 | Burbank, California |
+| 3 | Universal Pictures | 1912 | Universal City, California |
+| 4 | Sony Pictures | 1987 | Culver City, California |
+| 5 | Paramount Pictures | 1912 | Los Angeles, California |
+| 6 | Lionsgate | 1997 | Santa Monica, California |
+
+[The first 6 of its 12 rows.]{.source-line}
+
+## A row is one thing. A column is one fact about every thing.
+
+```{=html}
+<table class="parts">
+<thead><tr><th>studio_id</th><th class="hl-col">name</th><th>founded</th><th>headquarters</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="hl-col">Walt Disney Studios</td><td>1923</td><td>Burbank, California</td></tr>
+<tr><td>2</td><td class="hl-col">Warner Bros.</td><td>1923</td><td>Burbank, California</td></tr>
+<tr class="hl-row"><td>3</td><td class="hl-col">Universal Pictures</td><td>1912</td><td>Universal City, California</td></tr>
+<tr><td>4</td><td class="hl-col">Sony Pictures</td><td>1987</td><td>Culver City, California</td></tr>
+</tbody>
+</table>
+```
+
+- A **row** is one studio: everything the table knows about Universal Pictures.
+- A **column** is one fact, recorded for every studio: here, its name.
+- A **value** is what sits where a row meets a column: `1912`.
+
+::: {.more}
+You will also see other words for the same things. A row is sometimes called a *record*, and a column a *field* or an *attribute*. This course says row and column.
+:::
+
+## Every value in a column is the same kind of data
+
+| Column | Kind of data | Example |
+|:--|:--|:--|
+| `studio_id` | a whole number | `3` |
+| `name` | text | `Universal Pictures` |
+| `founded` | a whole number | `1912` |
+| `headquarters` | text | `Universal City, California` |
+
+- The `founded` column holds years, so every value in it is a number. It can't hold "a long time ago".
+- This rule is set when the table is made, and the database enforces it. You'll see it refuse a wrong value later today.
+
+## Your first query
+
+A **query** is a question you ask a database. Press **Run**.
+
+::: {.sql db="movies"}
+```sql
+SELECT * FROM studios;
+```
+:::
+
+::: {.more}
+The first time you press Run on a page, the database takes a few seconds to start. It is a real PostgreSQL database running inside your browser, so nothing you do here can break anything. **Reset database** puts everything back the way it started.
+:::
+
+## Reading the query, one word at a time
+
+```sql
+SELECT * FROM studios;
+```
+
+| Part | Meaning |
+|:--|:--|
+| `SELECT` | "Show me…" |
+| `*` | "…every column…" |
+| `FROM studios` | "…of the table named studios." |
+| `;` | The end of the query, like a period ends a sentence. |
+
+- The answer to a query is always a table: rows and columns.
+
+## To choose columns, name them
+
+**Predict first:** how many columns will this show, and how many rows?
+
+::: {.sql db="movies"}
+```sql
+SELECT name, founded FROM studios;
+```
+:::
+
+::: {.answer}
+**2 columns and 12 rows.** Naming columns after `SELECT` chooses which columns appear. It doesn't change which rows appear: you still get every studio.
+:::
+
+## Your turn: name and headquarters {.check}
+
+Change the query so it shows each studio's **name** and its **headquarters**, in that order. Then press **Check**.
+
+::: {.sql db="movies"}
+```sql
+SELECT name, founded FROM studios;
+```
+
+```{.sql .solution}
+SELECT name, headquarters FROM studios;
+```
+:::
+
+::: {.answer}
+`SELECT name, headquarters FROM studios;` Separate the column names with a comma. The columns appear in the order you list them, so `SELECT headquarters, name` would put headquarters first.
+:::
+
+## Errors are normal. Read them.
+
+This query has a typing mistake. Run it, and read what the database says.
+
+::: {.sql db="movies"}
+```sql
+SELECT nmae, founded FROM studios;
+```
+:::
+
+::: {.incremental}
+- The message says what is wrong and points at the spot with `^`. Often there is a hint.
+- An error changes nothing in the database. Fix the query and run it again.
+:::
+
+## What SQL is strict about, and what it isn't
+
+| | Does it matter? | Example |
+|:--|:--|:--|
+| Spelling of table and column names | **Yes** | `nmae` is not `name` |
+| Commas between column names | **Yes** | `name, founded` |
+| Capital letters in SQL's own words | No | `select` works like `SELECT` |
+| Line breaks and extra spaces | No | a query can run over several lines |
+
+- By habit, SQL's own words (`SELECT`, `FROM`) are written in capitals, so they stand out from the names of your tables and columns.
+
+## Check your understanding {.check}
+
+Which query shows only the year each studio was founded and its name, with the year first?
+
+A.  `SELECT * FROM studios;`
+B.  `SELECT name, founded FROM studios;`
+C.  `SELECT founded, name FROM studios;`
+D.  `SELECT founded name FROM studios;`
+
+::: {.answer}
+**C.** The columns appear in the order they are listed. B has the right columns in the wrong order. D is missing the comma, so it doesn't mean what it looks like it means.
+:::
+
+::: {.more}
+Query D runs without an error, which is what makes it a trap. Without the comma, SQL reads `founded name` as "show the `founded` column, and label it `name`". You will use that on purpose in a later lecture.
+:::
+
+## A bigger table: movies
+
+Run this, then scroll the result. How many rows are there?
+
+::: {.sql db="movies"}
+```sql
+SELECT * FROM movies;
+```
+:::
+
+::: {.answer}
+**83 rows and 10 columns.** You can read 12 studios by eye. You can't read 83 movies that way, and a real table may have millions of rows. Choosing columns helps; next time you'll choose rows too.
+:::
+
+## Your turn: three columns of movies {.check}
+
+Show each movie's **title**, **release_year**, and **runtime_min** (its length in minutes).
+
+::: {.sql db="movies"}
+```sql
+SELECT * FROM movies;
+```
+
+```{.sql .solution}
+SELECT title, release_year, runtime_min FROM movies;
+```
+:::
+
+::: {.answer}
+`SELECT title, release_year, runtime_min FROM movies;` Column names can't contain spaces, so names made of two words are usually joined with an underscore.
+:::
+
+## Discuss {.prompt}
+
+[Think of a list you've kept that got out of hand: contacts, a playlist, a spreadsheet for a team or a job. What went wrong as it grew, or as more people used it?]{.prompt-question}
+
+# Part 2: Databases
+
+## A database is an organized collection of data
+
+- A **database (DB)** is a collection of data, organized so it can be searched and changed reliably.
+- A **database management system (DBMS)** is the software that stores the database and answers queries. Ours is **PostgreSQL**.
+- A **relational** DBMS (**RDBMS**) keeps its data in tables.
+
+| Some widely used RDBMSs | |
+|:--|:--|
+| PostgreSQL, MySQL, SQLite | free and open source |
+| Microsoft SQL Server, Oracle Database | sold by their makers |
+
+::: {.exam-tip}
+**Exam tip:** CompTIA spells out DBMS as "database management *service*". Nearly everyone else says *system*. They mean the same thing.
+:::
+
+::: {.more}
+PostgreSQL began as a research project at the University of California, Berkeley, in 1986, and has been developed in the open ever since [@postgresql_about]. People usually call it "Postgres". The SQL you learn here works, with small differences, in every system in the table above.
+:::
+
+## One database, many tables
+
+The movie database has six tables. Each holds one kind of thing.
+
+| Table | One row is… | Rows |
+|:--|:--|--:|
+| `studios` | a studio | 12 |
+| `movies` | a movie | 83 |
+| `people` | a director or an actor | 231 |
+| `credits` | one person's job on one movie | 330 |
+| `genres` | a kind of movie, such as Comedy | 13 |
+| `movie_genres` | one genre of one movie | 186 |
+
+- The tables are connected. A movie's `studio_id` of `3` points to row `3` of `studios`: Universal Pictures.
+- You'll follow those connections in Lecture 4.
+
+## Why not just use a spreadsheet?
+
+| | Spreadsheet | Database |
+|:--|:--|:--|
+| What can go in a cell | anything, anywhere | only what the column allows |
+| People changing it at once | a few, carefully | thousands |
+| Size before it struggles | thousands of rows | billions of rows |
+| Asking a question | scroll, sort, and filter by hand | write a query |
+| Related lists | copied between sheets | connected tables |
+
+- A spreadsheet is the right tool for a small list that one person keeps. A database is for data that many people and programs depend on.
+
+## The database refuses data that breaks the rules
+
+This tries to add a studio that was founded in the year "banana". **Predict:** what will happen?
+
+::: {.sql db="movies"}
+```sql
+INSERT INTO studios (studio_id, name, founded, headquarters)
+VALUES (13, 'Banana Films', 'banana', 'Rochester, Minnesota');
+```
+:::
+
+::: {.answer}
+**The database refuses, and adds nothing.** `founded` holds whole numbers, and `'banana'` isn't one. A spreadsheet would have accepted it without comment, and you'd find out later, when a calculation broke.
+:::
+
+## SQL is the language databases understand
+
+- **SQL** stands for **Structured Query Language**. People say it "S-Q-L" or "sequel"; both are fine.
+- In SQL you say **what** you want, not how to find it. `SELECT name FROM studios;` doesn't say where the data is on the disk or how to read it. The DBMS works that out.
+- Apps and websites talk to their databases in SQL. When you tap a button, a program writes the query for you.
+- Many tools give a database a **graphical user interface (GUI)**: windows and buttons instead of typed queries. Underneath, they send SQL.
+
+## Four things you can do with data: CRUD
+
+| | What it means | SQL word |
+|:--|:--|:--|
+| **C**reate | add new rows | `INSERT` |
+| **R**ead | look at rows | `SELECT` |
+| **U**pdate | change rows that exist | `UPDATE` |
+| **D**elete | remove rows | `DELETE` |
+
+- **CRUD** is the short name for these four. Nearly everything an app does with its data is one of them.
+- The next five lectures are about reading, because asking good questions comes first. Lecture 10 comes back to the other three.
+
+## Create, then read
+
+::: {.sql db="movies"}
+```sql
+INSERT INTO studios (studio_id, name, founded, headquarters)
+VALUES (13, 'Yellowjacket Films', 2026, 'Rochester, Minnesota');
+
+SELECT * FROM studios WHERE studio_id = 13;
+```
+:::
+
+- `INSERT` created a row. `SELECT` read it back.
+- `WHERE studio_id = 13` asks for one row only. Lecture 2 is about `WHERE`.
+- Run it again and the database refuses: there is already a studio 13. Lecture 4 explains why.
+
+## Update changes a row that is already there
+
+::: {.sql db="movies"}
+```sql
+UPDATE studios SET headquarters = 'Saint Paul, Minnesota'
+WHERE studio_id = 13;
+
+SELECT * FROM studios WHERE studio_id = 13;
+```
+:::
+
+- The row is the same row. Only its headquarters changed.
+
+## Delete removes a row
+
+::: {.sql db="movies"}
+```sql
+DELETE FROM studios WHERE studio_id = 13;
+
+SELECT * FROM studios WHERE studio_id = 13;
+```
+:::
+
+- The result has no rows, because studio 13 is gone.
+- `WHERE` says which row to change or remove. Without it, `UPDATE` and `DELETE` act on **every** row.
+
+## CRUD is in every app you use
+
+In a music or video app, which of the four is each of these?
+
+::: {.incremental}
+- Scrolling through your watchlist: **read**
+- Adding a show to your watchlist: **create**
+- Changing your rating from 3 stars to 5: **update**
+- Removing a show from your watchlist: **delete**
+- Signing up for an account: **create**
+:::
+
+## Check your understanding {.check}
+
+A student changes their phone number in the college's online portal. Which SQL word does the portal send to the database?
+
+A.  `SELECT`
+B.  `INSERT`
+C.  `UPDATE`
+D.  `DELETE`
+
+::: {.answer}
+**C.** The student's row already exists, and one value in it changes: that is an update. `INSERT` (B) would add a second row for the same student.
+:::
+
+## Before databases: one card for each person {.perspective}
+
+- The 1880 United States census was counted by hand. It took most of the decade to finish [@census_hollerith].
+- For 1890, Herman Hollerith built machines that read **punched cards**. Each card stood for one person. Each position on the card stood for one fact: age, sex, birthplace, occupation. A hole meant "yes".
+- A clerk fed cards through a machine that counted the holes electrically, far faster than people could tally by hand.
+- Hollerith's company later became part of IBM [@ibm_hollerith].
+
+. . .
+
+A card is a **row**. A position on the card is a **column**. Tables are older than computers.
+
+::: {.more}
+A punched card could only be read in order, one card after another. To answer a new question, such as "how many farmers were born in Norway?", clerks had to run the whole stack through the machine again. A query does the same job in a moment, and that difference is much of what this course is about.
+:::
+
+## Discuss {.prompt}
+
+[A census card described a person with a fixed set of facts. What is true about you that wouldn't fit in the columns of a table? Who gets to decide which columns exist?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+1. One thing you learned today.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 2: Choosing Rows and Columns.** A table of 83 movies is too long to read. How do you ask for just the ones you want?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Table
+: A set of rows and columns that holds one kind of thing, such as studios or movies.
+
+Row
+: One item in a table: all the values that describe a single thing.
+
+Column
+: One named fact that a table records for every row, holding one kind of data.
+
+Value
+: The single piece of data where a row meets a column.
+
+Query
+: A request to a database, written in SQL, whose answer is a table.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Database (DB)
+: An organized collection of data that can be searched and changed reliably.
+
+DBMS
+: Database management system: the software that stores a database and answers queries.
+
+RDBMS
+: Relational database management system: a DBMS that keeps its data in tables.
+
+SQL
+: Structured Query Language: the language used to ask questions of, and make changes to, a relational database.
+
+CRUD
+: Create, read, update, and delete: the four basic things done with data.
+
+GUI
+: Graphical user interface: a way to use software through windows and buttons instead of typed commands.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Movie data:** from Wikidata [@wikidata], which is in the public domain. Box office figures are rounded, and some are approximate.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

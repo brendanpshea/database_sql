@@ -1,0 +1,59 @@
+# Databases and SQL: every lecture renders two ways from one source.
+#   slides   (revealjs)  lectures/NN-<id>.html        for class; carry themselves
+#   reading  (html)      lectures/NN-<id>.notes.html  the same slides, plus ::: {.more}
+#                                                     blocks, for online study and review
+#   index.qmd -> index.html: the course home page. Its lecture list is built from
+#                curriculum/outline.yml (filters/lectures.lua); a lecture appears as
+#                soon as lectures/NN-<id>.qmd exists, so there is nothing to update.
+# GitHub Actions (.github/workflows/publish.yml) renders and publishes _site to GitHub
+# Pages on every push to main.
+# Start a lecture from lectures/_template.qmd. Render with:  quarto render
+# Citations use Chicago author-date (18th edition), with one course variation: a source
+# with no date shows the year it was accessed instead of "n.d." Its reference entry
+# still says "Accessed <date>". See theme/chicago-author-date-access-year.csl.
+
+project:
+  type: default
+  output-dir: _site
+  render:
+    - index.qmd
+    - lectures/*.qmd
+  resources:
+    - vendor/pglite/*                 # PostgreSQL in the browser, loaded by theme/sql/runner.js
+    - data/movies/movies.sql          # the databases the SQL runner builds
+    - archive/_static/games/*.html    # activities the archived first edition links to
+
+author: "Brendan Shea, PhD"
+license: "CC BY-NC"
+lang: en
+bibliography: refs.bib
+csl: theme/chicago-author-date-access-year.csl
+link-citations: true
+filters:
+  - filters/codex.lua
+  - filters/nav.lua
+
+format:
+  revealjs:
+    theme: [default, theme/slides.scss]
+    html-math-method: plain   # no math in this course, so do not load MathJax from a CDN
+    width: 1280
+    height: 720
+    margin: 0.08          # room beside and below each slide for the menu and slide number
+    slide-number: c/t
+    hash-type: number
+    transition: none
+    background-transition: none
+    controls-tutorial: false
+    preview-links: false
+    menu: true
+    reference-location: document
+    citations-hover: true
+  html:
+    output-ext: notes.html
+    theme: [cosmo, theme/reading.scss]
+    toc: true
+    toc-depth: 2
+    toc-title: "In this lecture"
+    reference-location: document
+    citations-hover: true
