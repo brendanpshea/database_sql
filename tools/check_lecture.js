@@ -1,7 +1,8 @@
 // Walk a rendered lecture's slides in a real browser and report, for every slide:
 // whether it fits the 1280x720 page (with all its click-reveals showing and its SQL
 // runner's result on screen), what each runner returned, and whether a Check exercise
-// rejects its starting query and accepts its solution.
+// rejects its starting query and accepts its solution. Each runner is run twice, and must
+// give the same result both times.
 //   quarto render && node tools/check_lecture.js 02-select-and-filter [--shots DIR] [slide numbers to screenshot]
 // Needs Playwright with Chromium. Exit code 1 if any slide overflows or a Check misbehaves.
 const http = require("node:http");
@@ -50,6 +51,12 @@ server.listen(0, async () => {
       await box.locator(".sql-run").click(); await done();
       const error = await box.locator(".sql-error").count() ? "ERROR: " + (await box.locator(".sql-error").innerText()).replace(/\n/g, " / ") : "";
       note += ` | run: ${await box.locator(".sql-status").innerText()} ${error}`;
+      // A box must give the same answer when it is run a second time.
+      const first = (await box.locator(".sql-status").innerText()) + error;
+      await box.locator(".sql-run").click(); await done();
+      const again = (await box.locator(".sql-status").innerText()) + (await box.locator(".sql-error").count() ? "ERROR: " + (await box.locator(".sql-error").innerText()).replace(/\n/g, " / ") : "");
+      const expected = await box.evaluate((b) => b.dataset.rerun === "differs");   // rerun="differs" on the div
+      if (again !== first && !expected && !/Execution Time|actual time/.test(again + first)) { bad++; note += ` | DIFFERENT ON SECOND RUN: ${again}`; }
       if (await box.locator(".sql-check").count()) {
         await box.locator(".sql-check").click(); await done();
         const first = await box.locator(".sql-verdict").count() ? await box.locator(".sql-verdict").innerText() : "(no verdict)";

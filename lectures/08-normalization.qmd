@@ -1,0 +1,496 @@
+---
+title: "One Fact, One Place: Normalization"
+subtitle: "Databases and SQL · Lecture 8"
+lecture-id: normalization
+datasys: ["3.3"]
+---
+
+## Bell ringer {.prompt}
+
+[Your phone number is on file at the registrar, the library, and the health center, each in its own list. You change your number. What could go wrong?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** you designed the shop's database. You named the things it keeps facts about, drew the six tables as an ERD, and saw that `sale_items` keeps its own `unit_price`.
+
+Why does `sale_items` keep its own price, when `products` already has one?
+
+::: {.answer}
+A product's price can change later. `sale_items.unit_price` records what the customer **paid**, which must not change when the price does.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Find** update, insertion, and deletion problems in a table that repeats facts, using queries.
+2. **Explain** what it means for one column to depend on another.
+3. **Move** a table through first, second, and third normal form, and check each new table with `SELECT DISTINCT`. [DataSys+ 3.3]{.objective}
+4. **Say** when repeating data on purpose (denormalization) is reasonable. [DataSys+ 3.3]{.objective}
+
+::: {.more}
+The exam objective is "database normalization and denormalization" [@comptia2025datasys]. This lecture uses plain words first, then attaches each formal name.
+:::
+
+# Part 1: The trouble with repeating facts
+
+## The old sheet types the same facts on every row
+
+Before the shop had a database, it kept `sales_sheet`: one row for each product on each sale. **Predict:** what repeats?
+
+::: {.sql db="records"}
+```sql
+SELECT sale_no, album_title, artist_name, artist_country
+FROM sales_sheet
+WHERE artist_name = 'Taylor Swift'
+ORDER BY sale_no
+LIMIT 5;
+```
+:::
+
+::: {.answer}
+**The artist's name and country.** The sheet has 268 rows, and Taylor Swift is on 54 of them. Her country is typed 54 times.
+:::
+
+## Your turn: how many rows to rename an artist? {.check}
+
+Suppose Kendrick Lamar changes his stage name. Change the query to **count** the rows you would have to fix. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT sale_no, album_title
+FROM sales_sheet
+WHERE artist_name = 'Kendrick Lamar';
+```
+
+```{.sql .solution}
+SELECT COUNT(*)
+FROM sales_sheet
+WHERE artist_name = 'Kendrick Lamar';
+```
+:::
+
+::: {.answer}
+**15 rows.** One change to the world means 15 changes to the sheet. Miss one, and the sheet disagrees with itself.
+:::
+
+## Copies drift apart: two spellings of one artist
+
+**Predict:** how many different spellings of Beyoncé are in the sheet? (`%` matches any text.)
+
+::: {.sql db="records"}
+```sql
+SELECT artist_name, COUNT(*)
+FROM sales_sheet
+WHERE artist_name LIKE 'Beyonc%'
+GROUP BY artist_name;
+```
+:::
+
+::: {.answer}
+**Two:** `Beyoncé` on 10 rows and `Beyonce` on 5. To the database these are two different artists, so counting her sales gives the wrong total.
+:::
+
+## Your turn: find the second mistake {.check}
+
+Another artist has two spellings. Find those of **Tyler, the Creator** (they start with `Tyler`). Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT artist_name, COUNT(*) FROM sales_sheet
+WHERE artist_name LIKE 'Beyonc%' GROUP BY artist_name;
+```
+
+```{.sql .solution}
+SELECT artist_name, COUNT(*) FROM sales_sheet
+WHERE artist_name LIKE 'Tyler%' GROUP BY artist_name;
+```
+:::
+
+::: {.answer}
+`Tyler, the Creator` (7 rows) and `Tyler the Creator` (7 rows): one comma decides which spelling a row has.
+:::
+
+## Five mistakes hide in the sheet. Repetition made each one possible.
+
+| The same fact, typed differently | Rows with the odd value |
+|:--|--:|
+| Beyoncé typed as `Beyonce` | 5 of 15 |
+| Tyler, the Creator typed as `Tyler the Creator` | 7 of 14 |
+| Bad Bunny's country typed as `United States` | 3 of 13 |
+| *Folklore*'s year typed as 2021 | 2 of 8 |
+| Jonas Hanson's city differs between rows | 10 of 30 |
+
+- An **update anomaly** is a problem caused by one fact being stored in many rows: change some copies and not others, and the copies disagree.
+
+## Insertion anomaly: a fact can't be stored on its own
+
+Doechii is one of the shop's artists, but none of her albums has sold. **Predict:** how many sheet rows mention her?
+
+::: {.sql db="records"}
+```sql
+SELECT 'sales_sheet' AS source, COUNT(*) AS rows
+FROM sales_sheet WHERE artist_name = 'Doechii'
+UNION ALL
+SELECT 'artists', COUNT(*)
+FROM artists WHERE name = 'Doechii';
+```
+:::
+
+::: {.answer}
+**0 in the sheet, 1 in `artists`.** The sheet can hold an artist only on a sale row. Adding Doechii would mean inventing a sale. That is an **insertion anomaly**.
+:::
+
+## Deletion anomaly: removing one fact removes another
+
+The album *Ctrl* by SZA has sold once. **Predict:** how many sheet rows mention it?
+
+::: {.sql db="records"}
+```sql
+SELECT sale_no, album_title, artist_name, release_year
+FROM sales_sheet
+WHERE album_title = 'Ctrl';
+```
+:::
+
+::: {.answer}
+**One row**, from sale 114. Delete that row, say because the sale was entered by mistake, and the sheet forgets *Ctrl* and its year. That is a **deletion anomaly**.
+:::
+
+## Check your understanding {.check}
+
+A clerk deletes a sale from the sheet. It was the only row that mentioned one album, so the album's release year is gone too. Which problem is this?
+
+A.  An update anomaly
+B.  An insertion anomaly
+C.  A deletion anomaly
+D.  None: the sheet worked correctly
+
+::: {.answer}
+**C.** Removing the sale also removed a fact about the album. B is the reverse problem: a fact can't be added until a sale exists. A is about changing a fact in some copies but not all.
+:::
+
+## Discuss {.prompt}
+
+[The owner says: "We'll just be careful when we type." Would that be enough? What could the shop do so that care isn't needed?]{.prompt-question}
+
+# Part 2: Normal forms
+
+## Normalization puts each fact in one place
+
+**Normalization** is splitting a table into smaller tables so that each fact is stored once. It goes in three steps.
+
+| Plain rule | Its name |
+|:--|:--|
+| One value in each cell, and every row can be told apart | **First normal form (1NF)** |
+| Every column depends on the **whole** key | **Second normal form (2NF)** |
+| Every column depends on the key and **nothing else** | **Third normal form (3NF)** |
+
+- Each step builds on the one before. A table must pass 1NF before 2NF makes sense.
+
+## A column depends on another when one tells you the other
+
+Column B **depends on** column A when each value of A goes with exactly one value of B.
+
+| If you know… | do you know…? | Depends? |
+|:--|:--|:--|
+| `sale_no` | `sale_date` | **Yes.** A sale has one date. |
+| `album_title` | `genre` | **Yes.** An album has one genre. |
+| `sale_date` | `sale_no` | **No.** Several sales share a date. |
+| `format` | `unit_price` | **No.** Vinyl sells at many prices. |
+
+## A query can test whether one column depends on another
+
+If `genre` depends on `album_title`, no album has two genres. **Predict:** how many rows come back?
+
+::: {.sql db="records"}
+```sql
+SELECT album_title, COUNT(DISTINCT genre) AS genres
+FROM sales_sheet
+GROUP BY album_title
+HAVING COUNT(DISTINCT genre) > 1;
+```
+:::
+
+::: {.answer}
+**None.** Every album has one genre, so the dependency holds. Swap `genre` for `release_year` and the test returns *Folklore*: the 2021 mistake. A broken dependency shows up as extra rows.
+:::
+
+## First normal form: one value in each cell
+
+`stock_sheet` has one row for each album. Look at the `formats` and `prices` cells.
+
+::: {.sql db="records"}
+```sql
+SELECT album_title, formats, prices
+FROM stock_sheet
+WHERE album_title IN ('Folklore', 'Igor', 'Rumours');
+```
+:::
+
+- Each cell holds a **list**. The third price belongs to the third format only because of its position. SQL can't count, filter, or sort the items in a list.
+
+## Fix 1NF: one row for each album and format
+
+| album_title | formats | prices |
+|:--|:--|:--|
+| Folklore | vinyl, CD, cassette | 39.99, 11.99, 12.99 |
+| Igor | vinyl, CD | 24.99, 11.99 |
+| Rumours | vinyl | 29.99 |
+
+**becomes**
+
+| album_title | format | price |
+|:--|:--|--:|
+| Folklore | vinyl | 39.99 |
+| Folklore | CD | 11.99 |
+| Folklore | cassette | 12.99 |
+| Igor | vinyl | 24.99 |
+| Igor | CD | 11.99 |
+| Rumours | vinyl | 29.99 |
+
+## Your turn: ask the question the list couldn't answer {.check}
+
+`products` is the 1NF version: one row for each album and format. Change the query to **count** the vinyl products that cost more than 30. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT format, price
+FROM products
+WHERE format = 'vinyl';
+```
+
+```{.sql .solution}
+SELECT COUNT(*)
+FROM products
+WHERE format = 'vinyl' AND price > 30;
+```
+:::
+
+::: {.answer}
+**28.** With one value per cell, `WHERE` and `COUNT` just work.
+:::
+
+## Second normal form: no column may need only part of the key
+
+`sales_sheet` already meets 1NF. Its rows are told apart by three columns together: `sale_no`, `album_title`, `format`. That is its **key**.
+
+| Column | Needs which part of the key? |
+|:--|:--|
+| `sale_date`, `customer_name`, `customer_email`, `customer_city` | `sale_no` only |
+| `artist_name`, `artist_country`, `release_year`, `genre` | `album_title` only |
+| `quantity`, `unit_price` | **All three** |
+
+- A **partial dependency** is a column that depends on only part of the key. 2NF forbids it.
+
+## Fix 2NF: one table for each part of the key
+
+| New table | Key | Columns |
+|:--|:--|:--|
+| Sale facts | `sale_no` | `sale_date`, `customer_name`, `customer_email`, `customer_city` |
+| Album facts | `album_title` | `artist_name`, `artist_country`, `release_year`, `genre` |
+| Line items | `sale_no`, `album_title`, `format` | `quantity`, `unit_price` |
+
+- Each table now holds facts about one thing, and each column depends on that table's whole key.
+
+## `SELECT DISTINCT` shows what the new table would hold
+
+**Predict:** sale 4 is one sale. How many rows will it give?
+
+::: {.sql db="records"}
+```sql
+SELECT DISTINCT sale_no, sale_date, customer_name,
+  customer_email, customer_city
+FROM sales_sheet WHERE sale_no = 4;
+```
+:::
+
+::: {.answer}
+**Two rows**, with two cities. Overall there are 140 sales but 148 rows: eight sales disagree. Splitting moved the mistake; it didn't fix it.
+:::
+
+## Your turn: what would the album table hold? {.check}
+
+The sheet has sold 46 different album titles. Change the query to show each album's **title, artist, country, year, and genre**, with no repeats. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT DISTINCT album_title
+FROM sales_sheet;
+```
+
+```{.sql .solution}
+SELECT DISTINCT album_title, artist_name, artist_country,
+  release_year, genre
+FROM sales_sheet;
+```
+:::
+
+::: {.answer}
+**53 rows for 46 albums.** Seven are extra: *Folklore*'s year, two Beyoncé albums, two Tyler albums, and two Bad Bunny albums. Every typo makes a row.
+:::
+
+## Third normal form: a fact about a fact
+
+```{=html}
+<div style="background:#2D2C42;border-radius:8px;padding:6px;margin:0 auto;width:fit-content"><svg viewBox="0 0 1100 190" width="1000" role="img" aria-label="Two chains of dependencies" font-family="sans-serif"><g fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"><rect x="20" y="20" width="260" height="56" rx="4"/><rect x="420" y="20" width="260" height="56" rx="4"/><rect x="820" y="20" width="260" height="56" rx="4"/><rect x="20" y="114" width="260" height="56" rx="4"/><rect x="420" y="114" width="260" height="56" rx="4"/><rect x="820" y="114" width="260" height="56" rx="4"/></g><g fill="#F1E4C3" font-size="22" text-anchor="middle"><text x="150" y="55">album_title</text><text x="550" y="55">artist_name</text><text x="950" y="55">artist_country</text><text x="150" y="149">sale_no</text><text x="550" y="149">customer_name</text><text x="950" y="149">customer_city</text></g><g stroke="#F2B544" stroke-width="3" fill="none"><line x1="280" y1="48" x2="410" y2="48"/><line x1="680" y1="48" x2="810" y2="48"/><line x1="280" y1="142" x2="410" y2="142"/><line x1="680" y1="142" x2="810" y2="142"/></g><g fill="#F2B544"><path d="M420,48 l-14,-8 v16 z"/><path d="M820,48 l-14,-8 v16 z"/><path d="M420,142 l-14,-8 v16 z"/><path d="M820,142 l-14,-8 v16 z"/></g></svg></div>
+```
+
+- The country depends on the artist, and the artist depends on the album. So the country depends on the album only **through** the artist. A **transitive dependency** is a column that depends on the key only through another column.
+- 3NF forbids it. The same is true of a customer's city.
+
+## Fix 3NF: give each "other thing" its own table
+
+| New table | Key | Columns |
+|:--|:--|:--|
+| Sales | `sale_no` | `sale_date`, `customer_name` |
+| Customers | `customer_name` | `customer_email`, `customer_city` |
+| Albums | `album_title` | `artist_name`, `release_year`, `genre` |
+| Artists | `artist_name` | `artist_country` |
+
+- Now each artist's country is stored once, so renaming an artist or correcting a country is one change.
+
+## What would the artists table hold?
+
+**Predict:** the shop sold albums by 25 artists. How many rows will this show?
+
+::: {.sql db="records"}
+```sql
+SELECT DISTINCT artist_name, artist_country
+FROM sales_sheet
+ORDER BY artist_name;
+```
+:::
+
+::: {.answer}
+**28 rows.** Three are the typos: `Beyonce`, `Tyler the Creator`, and Bad Bunny with `United States`. Clean those and the artists table has one row for each artist.
+:::
+
+## Your turn: what would the customers table hold? {.check}
+
+Add each customer's **email and city** to the query. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT DISTINCT customer_name
+FROM sales_sheet
+WHERE customer_name IS NOT NULL;
+```
+
+```{.sql .solution}
+SELECT DISTINCT customer_name, customer_email, customer_city
+FROM sales_sheet
+WHERE customer_name IS NOT NULL;
+```
+:::
+
+::: {.answer}
+**26 rows for 25 customers.** Jonas Hanson is there twice, with two cities. The filter leaves out walk-in sales, which have no customer.
+:::
+
+## Check your understanding {.check}
+
+A table has one-column key `album_title`, and columns `artist_name`, `artist_country`, and `release_year`. Which rule does `artist_country` break?
+
+A.  1NF: a cell holds a list
+B.  2NF: a column depends on part of the key
+C.  3NF: a column depends on another column, not the key
+D.  None: it is a fact about the album
+
+::: {.answer}
+**C.** The country is a fact about the artist. B is the tempting answer, but a one-column key has no "part", so a partial dependency can't happen.
+:::
+
+## The six tidy tables hold everything the sheet did
+
+Each name became an id, so an artist lives in one row of `artists`. Joining back should give the sheet's 268 rows.
+
+::: {.sql db="records"}
+```sql
+SELECT COUNT(*) AS rows_rebuilt FROM sale_items si
+JOIN sales s ON s.sale_id = si.sale_id
+JOIN products p ON p.product_id = si.product_id
+JOIN albums a ON a.album_id = p.album_id
+JOIN artists ar ON ar.artist_id = a.artist_id;
+```
+:::
+
+::: {.answer}
+**268.** Nothing was lost. Kendrick Lamar is now in one row of `artists`, not 15.
+:::
+
+## Repeating data on purpose is sometimes reasonable
+
+**Denormalization** is adding repeated data back deliberately, usually to make reads faster or simpler.
+
+- It can be reasonable for **reports** that read a lot and change rarely.
+- A copy that is rebuilt from the tidy tables is safe. A copy that people edit by hand brings the anomalies back.
+- `unit_price` is **not** a repeat. It is a different fact: the price paid.
+
+::: {.exam-tip}
+**Exam tip:** know 1NF, 2NF, and 3NF by their plain rules, and know that denormalization means undoing some of this on purpose.
+:::
+
+## Exit ticket {.prompt}
+
+1. Name one anomaly, and say how the old sheet caused it.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 9: Creating Tables.** You know what the six tables should hold. How do you tell the database to build them, and what stops someone from typing "banana" into a price column?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Normalization
+: Splitting a table into smaller tables so that each fact is stored once.
+
+Update anomaly
+: A problem caused by a fact stored in many rows: some copies change and others don't.
+
+Insertion anomaly
+: A problem where a fact can't be stored until some other fact exists.
+
+Deletion anomaly
+: A problem where deleting one fact also deletes another.
+
+Depends on
+: Column B depends on column A when each value of A goes with exactly one value of B.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+First normal form (1NF)
+: Every cell holds one value, and every row can be told apart.
+
+Second normal form (2NF)
+: In 1NF, and no column depends on only part of the key.
+
+Third normal form (3NF)
+: In 2NF, and no column depends on the key only through another column.
+
+Partial dependency
+: A column that depends on only part of a multi-column key.
+
+Transitive dependency
+: A column that depends on the key only through another column.
+
+Denormalization
+: Adding repeated data back on purpose, usually to make reading faster.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Record store data:** Half Moon Records is an invented shop. Its albums and artists are real; its customers, prices, stock, and sales are made up.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

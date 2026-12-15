@@ -1,0 +1,488 @@
+---
+title: "Beyond Tables: NoSQL, Data Types, and OLTP vs. OLAP"
+subtitle: "Databases and SQL · Lecture 13"
+lecture-id: beyond-relational
+datasys: ["1.1", "2.2"]
+---
+
+## Bell ringer {.prompt}
+
+[Where would you store a chat app's messages? A map's roads? A year of thermostat readings? Does a table fit each one?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** code can run inside the database (functions, procedures, and triggers), and applications send the SQL for us.
+
+What does a trigger that logs price changes do, and when does it run?
+
+::: {.answer}
+It runs by itself, every time a price is changed, and adds a row to a log table. Nobody has to remember to call it.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Compare** relational and non-relational databases. [DataSys+ 1.1]{.objective}
+2. **Name** each NoSQL family and say what kind of data it suits. [DataSys+ 1.1]{.objective}
+3. **Classify** data as structured, semi-structured, or unstructured. [DataSys+ 1.1]{.objective}
+4. **Contrast** ACID with BASE. [DataSys+ 2.2]{.objective}
+5. **Tell** an OLTP workload from an OLAP workload. [DataSys+ 2.2]{.objective}
+
+::: {.more}
+The tags show which CompTIA DataSys+ exam objective an outcome prepares you for [@comptia2025datasys].
+:::
+
+# Part 1: One album, four ways
+
+## Relational databases use tables. NoSQL databases use other shapes.
+
+- A **relational** database stores data in linked tables. Its **schema** (the design of its tables, columns, and data types) is set before the data goes in.
+- **NoSQL** means "not only SQL": databases that are **non-relational**, with one family for each shape of data.
+- Many NoSQL systems do not need the schema set in advance.
+
+::: {.exam-tip}
+**Exam tip:** NoSQL does not mean "no SQL". Some NoSQL systems even accept SQL-like queries.
+:::
+
+::: {.more}
+Neither kind is newer or better. Relational systems have been refined since the 1970s and are the right choice for most business data. NoSQL systems earn their place when the data has a different shape, or when there is more of it than one server can handle.
+:::
+
+## The shop's album as a row
+
+This is *Rumours*, as the record store's tables hold it. Two tables, linked by `artist_id`.
+
+```{=html}
+<table class="parts">
+<thead><tr><th>album_id</th><th>title</th><th>artist_id</th><th>release_year</th><th>genre</th></tr></thead>
+<tbody><tr class="hl-row"><td>32</td><td>Rumours</td><td>13</td><td>1977</td><td>Rock</td></tr></tbody>
+</table>
+<table class="parts">
+<thead><tr><th>artist_id</th><th>name</th><th>country</th><th>kind</th></tr></thead>
+<tbody><tr class="hl-row"><td>13</td><td>Fleetwood Mac</td><td>United Kingdom</td><td>group</td></tr></tbody>
+</table>
+```
+
+- Every album has the same columns. To see the artist's name, we join the two tables.
+
+## The same album as a document
+
+A **document** holds everything about one thing in one place, written in **JSON** (JavaScript Object Notation).
+
+```json
+{ "title": "Rumours",
+  "year": 1977,
+  "genre": "Rock",
+  "artist": { "name": "Fleetwood Mac", "country": "United Kingdom" },
+  "formats": [ { "format": "vinyl", "price": 29.99, "stock": 1 } ] }
+```
+
+- Names go in quotes, then a colon, then the value. `{ }` holds named values. `[ ]` holds a list.
+- The artist sits inside the album. No join is needed.
+
+## The same album as a key-value pair
+
+A **key-value** store holds pairs. You give it a key, and it returns the value.
+
+```{=html}
+<table class="parts">
+<thead><tr><th>Key</th><th>Value</th></tr></thead>
+<tbody>
+<tr class="hl-row"><td><code>album:32</code></td><td><code>Rumours | Fleetwood Mac | 1977 | Rock | vinyl 29.99</code></td></tr>
+<tr><td><code>album:33</code></td><td>(another album's value)</td></tr>
+</tbody>
+</table>
+```
+
+- The database does not look inside the value. It only finds it by its key, very fast.
+- You cannot ask "which albums are Rock?" without reading every value.
+
+## The same album as a graph
+
+A **graph** stores **nodes** (things) and **edges** (the links between them). Each edge has a name.
+
+```{=html}
+<div style="background:#2D2C42;border-radius:8px;padding:6px;margin:0 auto;width:fit-content"><svg viewBox="0 0 1060 290" width="1000" role="img" aria-label="Graph: Fleetwood Mac released Rumours, which has genre Rock and was bought by three customers" font-family="sans-serif"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#F1E4C3"/></marker></defs><g fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"><rect x="20" y="120" width="210" height="50" rx="25"/><rect x="380" y="120" width="170" height="50" rx="25"/><rect x="380" y="10" width="170" height="50" rx="25"/><rect x="740" y="10" width="290" height="50" rx="25"/><rect x="740" y="120" width="290" height="50" rx="25"/><rect x="740" y="230" width="290" height="50" rx="25"/></g><g fill="#F1E4C3" font-size="20" text-anchor="middle"><text x="125" y="152">Fleetwood Mac</text><text x="465" y="152" font-weight="700" fill="#F2B544">Rumours</text><text x="465" y="42">Rock</text><text x="885" y="42">Jonas Hanson</text><text x="885" y="152">Fatima Hernandez</text><text x="885" y="262">Ivy Patel</text></g><g stroke="#F1E4C3" stroke-width="2.5" marker-end="url(#ar)"><line x1="230" y1="145" x2="378" y2="145"/><line x1="465" y1="120" x2="465" y2="62"/><line x1="740" y1="38" x2="548" y2="128"/><line x1="740" y1="145" x2="552" y2="145"/><line x1="740" y1="255" x2="548" y2="162"/></g><g fill="#4CD3E6" font-size="18"><text x="304" y="136" text-anchor="middle">RELEASED</text><text x="478" y="98">HAS_GENRE</text><text x="735" y="105" text-anchor="end">BOUGHT</text><text x="650" y="138" text-anchor="middle">BOUGHT</text><text x="735" y="200" text-anchor="end">BOUGHT</text></g></svg></div>
+```
+
+- Questions about links are easy here: "Who else bought what Jonas bought?"
+
+## Data comes in three levels of structure
+
+| Kind | What it is | Example |
+|:--|:--|:--|
+| **Structured** | fixed columns, same for every row | the `albums` table |
+| **Semi-structured** | named fields, but they can differ from item to item | the JSON document |
+| **Unstructured** | no fields at all | the album's cover photo, a review's text, a song file |
+
+- A row, a document, and a pair are the same facts at three levels of structure.
+
+::: {.more}
+A relational database can store unstructured data as a **BLOB** (binary large object), but it cannot search inside it. Search tools for text, images, and audio are built for that job.
+:::
+
+## PostgreSQL can turn a row into a document
+
+PostgreSQL has a `jsonb` type for JSON. `to_jsonb` turns a whole row into a document. **Predict:** which fields will it hold?
+
+::: {.sql db="records"}
+```sql
+SELECT to_jsonb(a)::text AS doc
+FROM albums AS a
+WHERE title = 'Rumours';
+```
+:::
+
+::: {.answer}
+**One field for each column of the row.** Relational and non-relational are not walls. This engine does both.
+:::
+
+## `->>` takes a field out of a document
+
+`->>` gets a field as text. `->` gets an inner object, so you can go deeper.
+
+::: {.sql db="records"}
+```sql
+SELECT doc ->> 'title' AS title,
+       doc -> 'artist' ->> 'name' AS artist
+FROM (SELECT '{"title": "Rumours",
+               "artist": {"name": "Fleetwood Mac",
+                          "country": "United Kingdom"}}'::jsonb
+      AS doc) AS d;
+```
+:::
+
+::: {.answer}
+**`Rumours` and `Fleetwood Mac`.** `doc -> 'artist'` is the inner object. `->> 'name'` then takes its name as text.
+:::
+
+## Your turn: the artist's country {.check}
+
+Show the album's **title** and its artist's **country** as text. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT doc ->> 'title' AS title,
+       doc -> 'artist' AS country
+FROM (VALUES
+  ('{"title": "Rumours", "artist": {"country": "UK"}}'::jsonb)
+) AS t(doc);
+```
+
+```{.sql .solution}
+SELECT doc ->> 'title' AS title,
+       doc -> 'artist' ->> 'country' AS country
+FROM (VALUES
+  ('{"title": "Rumours", "artist": {"country": "UK"}}'::jsonb)
+) AS t(doc);
+```
+:::
+
+::: {.answer}
+`doc -> 'artist' ->> 'country'`. `->` alone leaves the inner object; `->>` takes its field as text.
+:::
+
+## Documents in one collection need not match
+
+**Predict:** *Rumours* has no `label` field. What will `doc ->> 'label'` give for it?
+
+::: {.sql db="records"}
+```sql
+SELECT doc ->> 'title' AS title,
+       doc ->> 'label' AS label
+FROM (VALUES
+  ('{"title": "Rumours", "format": "vinyl"}'::jsonb),
+  ('{"title": "Folklore", "label": "Republic"}'::jsonb)
+) AS t(doc);
+```
+:::
+
+::: {.answer}
+**`NULL`, with no error.** Each document brings its own fields. That is a strength, and a risk: nothing stops a typo like `labl`.
+:::
+
+## Check your understanding {.check}
+
+A music app stores each user's playlist as a JSON file. Some playlists have a `cover_art` field and some do not. What kind of data is this?
+
+A.  Structured
+B.  Semi-structured
+C.  Unstructured
+D.  Not data until it is in a table
+
+::: {.answer}
+**B.** It has named fields, but they differ from one playlist to the next. It is not unstructured (C), because it has fields. It is not structured (A), because the fields are not the same for every item.
+:::
+
+## Discuss {.prompt}
+
+[A table makes you decide the columns first. A document lets each item differ. When would you want the first? When would you want the second?]{.prompt-question}
+
+# Part 2: Families, trade-offs, and workloads
+
+## Document and key-value stores
+
+| Family | Holds | Good at | Examples |
+|:--|:--|:--|:--|
+| **Document** | one JSON document per thing | items whose fields vary; reading one whole item | MongoDB |
+| **Key-value** | a value found by its key | very fast lookup by key; sessions, caches, carts | Redis, Amazon DynamoDB |
+
+- Both find an item fast, and both are weak at questions that join many items.
+
+## Column-oriented stores keep each column together
+
+```{=html}
+<table class="parts">
+<thead><tr><th></th><th>Stored in this order</th></tr></thead>
+<tbody>
+<tr><td><strong>Row store</strong></td><td><code>32 Rumours 1977 | 33 Folklore 2020 | ...</code></td></tr>
+<tr class="hl-row"><td><strong>Column store</strong></td><td><code>1977 2020 ... | Rumours Folklore ...</code></td></tr>
+</tbody>
+</table>
+```
+
+- Adding up one column over millions of rows reads only that column.
+- Some column stores (Cassandra, Bigtable) spread huge data over many servers. Others (ClickHouse) are built for analysis.
+
+## Vector, time series, and object-oriented stores
+
+| Family | Holds | Good at |
+|:--|:--|:--|
+| **Vector** | lists of numbers (vectors) that describe a thing | finding the *most similar* items, such as songs that sound alike |
+| **Time series** | readings stamped with a time | a year of thermostat readings; recent data and summaries by hour |
+| **Object-oriented** | objects exactly as a program holds them | programs whose data is already objects; less common today |
+
+- Examples: pgvector (vector), InfluxDB and TimescaleDB (time series).
+
+## Which kind of database would you choose?
+
+::: {.incremental}
+- **A chat app's messages:** many small writes, read by conversation in time order. A **document or column store**. A relational table also works at modest size.
+- **A map's roads:** junctions linked by roads, asked for routes. A **graph** database.
+- **A year of thermostat readings:** one reading every few seconds, each with a time. A **time series** database.
+:::
+
+- Choose by the shape of the data and the questions, not by what is newest.
+
+## History: big websites outgrew one server {.perspective}
+
+- In the 2000s, some websites had more data than one server could hold, and more users than one could serve.
+- Google described **Bigtable** in 2006: a store for structured data over thousands of ordinary servers, used for web indexing, Google Earth, and Google Finance [@chang2006bigtable].
+- Amazon described **Dynamo** in 2007: a key-value store that stays available during failures. Its shopping cart could always accept an item [@decandia2007dynamo].
+- To stay available, Dynamo allowed copies of the data to disagree for a while.
+
+::: {.more}
+Both papers gave up some features of relational systems, such as joins and full transactions, to spread data over many machines. They are two of the roots of today's NoSQL families.
+:::
+
+## BASE accepts brief disagreement to stay available
+
+ACID (Lecture 10) makes every change all-or-nothing and immediately consistent. **BASE** is a different bargain [@pritchett2008base].
+
+| Letters | Means | In plain words |
+|:--|:--|:--|
+| **B**asically **A**vailable | the system keeps answering | even if parts have failed |
+| **S**oft state | data may still be changing | copies can briefly differ |
+| **E**ventually consistent | copies agree later | if no new writes arrive |
+
+::: {.exam-tip}
+**Exam tip:** know what each BASE letter stands for, and that BASE trades immediate consistency for availability.
+:::
+
+## Eventual consistency: a stale read, then agreement
+
+A "like" count is stored on two copies (replicas) of the data. Ana likes a post.
+
+```{=html}
+<table class="parts">
+<thead><tr><th>Step</th><th>Copy A</th><th>Copy B</th></tr></thead>
+<tbody>
+<tr><td>Start</td><td>10 likes</td><td>10 likes</td></tr>
+<tr class="hl-row"><td>Ana's like reaches copy A</td><td>11 likes</td><td>10 likes</td></tr>
+<tr><td>Ben reads from copy B</td><td>11 likes</td><td><strong>10 likes</strong> (stale)</td></tr>
+<tr><td>A moment later</td><td>11 likes</td><td>11 likes</td></tr>
+</tbody>
+</table>
+```
+
+- Ben saw an old number, and it fixed itself. For likes, that is fine.
+
+## Neither ACID nor BASE is better. They fit different data.
+
+| | ACID | BASE |
+|:--|:--|:--|
+| Priority | correct at every moment | always available |
+| After a write | everyone sees it | some may see the old value for a while |
+| Suits | bank balances, stock counts, orders | like counts, feeds, carts |
+
+- Many relational systems are ACID. Many NoSQL systems are BASE. Some NoSQL systems offer ACID transactions, and some relational systems copy data across servers.
+- The question is what a wrong or old answer costs.
+
+## Check your understanding {.check}
+
+The last copy of *Rumours* is sold on two checkouts at the same moment. Which design avoids selling it twice?
+
+A.  BASE, because it is always available
+B.  ACID, because every checkout sees the true stock count
+C.  Either, since a stale stock count is harmless
+D.  Neither, since this needs a graph database
+
+::: {.answer}
+**B.** A stale count could let both sales through. Availability (A) is no help if the count is wrong. A stale like count is harmless, but a stale stock count is not (C).
+:::
+
+## OLTP and OLAP are two kinds of work
+
+| | OLTP | OLAP |
+|:--|:--|:--|
+| Stands for | online transaction processing | online analytical processing |
+| Work | many small reads and writes | few large queries that summarize |
+| Touches | one row or a few | millions of rows, a few columns |
+| Users | customers, staff, apps | analysts, managers |
+| Data | current | history |
+
+- Selling a record is OLTP. "Revenue by genre this year" is OLAP.
+
+## Your turn: an OLTP lookup {.check}
+
+This shows the items of sale 17: one small lookup, which is OLTP. Change it to show **sale 4**. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT sale_id, product_id, quantity, unit_price
+FROM sale_items
+WHERE sale_id = 17;
+```
+
+```{.sql .solution}
+SELECT sale_id, product_id, quantity, unit_price
+FROM sale_items
+WHERE sale_id = 4;
+```
+:::
+
+::: {.answer}
+`WHERE sale_id = 4`. It returns 3 rows, one for each product on that sale. A till does this all day, for many customers at once.
+:::
+
+## An OLAP query summarizes the whole history
+
+**Predict:** which format earned the most?
+
+::: {.sql db="records"}
+```sql
+SELECT p.format, SUM(si.quantity * si.unit_price) AS revenue
+FROM sale_items AS si
+JOIN products AS p USING (product_id)
+GROUP BY p.format ORDER BY revenue DESC;
+```
+:::
+
+::: {.answer}
+**Vinyl**, at 7548.74. It reads all 268 sale items to make 3 rows. Shops run such queries on a **data warehouse**: a separate database built for analysis.
+:::
+
+## Your turn: revenue by payment type {.check}
+
+Show revenue for each **payment** method, from `sales`. Then press **Check**.
+
+::: {.sql db="records"}
+```sql
+SELECT p.format, SUM(si.quantity * si.unit_price) AS revenue
+FROM sale_items AS si
+JOIN products AS p USING (product_id)
+GROUP BY p.format ORDER BY p.format;
+```
+
+```{.sql .solution}
+SELECT s.payment, SUM(si.quantity * si.unit_price) AS revenue
+FROM sale_items AS si
+JOIN sales AS s USING (sale_id)
+GROUP BY s.payment ORDER BY s.payment;
+```
+:::
+
+::: {.answer}
+Join `sale_items` to `sales` and group by `s.payment`. Card is the largest.
+:::
+
+## Check your understanding {.check}
+
+Which is an OLAP workload?
+
+A.  Adding one album to a customer's cart
+B.  Looking up a customer's email by id
+C.  Comparing each month's sales for the last five years
+D.  Lowering one album's stock by 1
+
+::: {.answer}
+**C.** It scans years of history to summarize. A, B, and D each touch one row, which is OLTP.
+:::
+
+## Exit ticket {.prompt}
+
+1. Name one kind of data you would not put in a table, and the family you would use.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Unit 3, Lecture 14: Planning a Deployment.** A clinic wants a patient database by June. What do you need to know first?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Relational database
+: A database that stores data in linked tables with a fixed schema.
+
+NoSQL
+: "Not only SQL": non-relational databases built for other shapes of data.
+
+JSON
+: JavaScript Object Notation: text that writes data as named fields, objects, and lists.
+
+Document store
+: A database that holds one JSON document for each thing.
+
+Key-value store
+: A database that finds a value by its key and nothing else.
+
+Graph database
+: A database of nodes and the named edges that link them.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Column-oriented store
+: A database that stores each column's values together.
+
+Vector and time series stores
+: Databases for finding similar lists of numbers, and for readings stamped with a time.
+
+Structured, semi-structured, unstructured
+: Data with fixed fields, with fields that can differ, and with no fields.
+
+BASE
+: Basically available, soft state, eventually consistent.
+
+OLTP and OLAP
+: Online transaction processing (many small changes) and online analytical processing (few large summaries).
+
+Data warehouse
+: A separate database built for analysis.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Record data:** the albums and artists are real; the customers, prices, stock, and sales are invented for this course.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

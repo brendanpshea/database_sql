@@ -1,0 +1,457 @@
+---
+title: "Designing a Database: Entities, Relationships, and a Data Dictionary"
+subtitle: "Databases and SQL · Lecture 7"
+lecture-id: designing
+datasys: ["2.2"]
+---
+
+## Bell ringer {.prompt}
+
+[A record store keeps every sale in one giant spreadsheet: customer, album, artist, price, all on one row. What could go wrong as the sheet grows?]{.prompt-question}
+
+## Where we left off
+
+**Last time (Unit 1):** you learned to ask a database questions: filter, summarize, join tables, and nest queries. Every question used tables that someone else had already built.
+
+What is a foreign key, and what does the database do with a row whose foreign key matches nothing?
+
+::: {.answer}
+A **foreign key** is a column whose values must match a primary key in another table. A row whose foreign key matches nothing is **refused**. Today you decide which tables to build, and which keys link them.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **List** the entities, attributes, and relationships a shop needs, starting from a written description. [DataSys+ 2.2]{.objective}
+2. **Describe** a relationship's cardinality, and say what a many-to-many relationship needs.
+3. **Tell apart** the conceptual, logical, and physical levels of a schema. [DataSys+ 2.2]{.objective}
+4. **Read** the entity relationship diagram of the six tables, and explain why `sale_items` keeps its own `unit_price`. [DataSys+ 2.2]{.objective}
+5. **Read** a data dictionary, and ask the database for its own. [DataSys+ 2.2]{.objective}
+
+::: {.more}
+The tags show which CompTIA DataSys+ objective an outcome prepares you for [@comptia2025datasys]. Objective 2.2 names the schema, the data dictionary, and the entity relationship diagram.
+:::
+
+# Part 1: From spreadsheets to a design
+
+## The shop kept two spreadsheets
+
+Half Moon Records is an invented record store in Rochester, Minnesota. Before it had a database, it kept two sheets. Both are in the database as tables.
+
+| Sheet | One row is | Rows |
+|:--|:--|--:|
+| `sales_sheet` | one product on one sale | 268 |
+| `stock_sheet` | one album | 47 |
+
+- Neither has keys or rules. Anyone can type anything in any cell.
+- A **schema** is the design of a database: its tables, their columns, and how they connect. Today we design one to replace these two sheets.
+
+## Look at the sales sheet
+
+**Predict first:** what do you expect to see repeated from row to row?
+
+::: {.sql db="records"}
+```sql
+SELECT sale_no, customer_name, artist_name, artist_country
+FROM sales_sheet WHERE sale_no IN (3, 4, 7);
+```
+:::
+
+::: {.answer}
+**Sale 3 has two rows**, both with the customer's name. The artist and her country repeat on every row she is on.
+:::
+
+## One artist's facts are typed 54 times
+
+::: {.sql db="records"}
+```sql
+SELECT artist_name, artist_country, COUNT(*) AS times_typed
+FROM sales_sheet
+WHERE artist_name = 'Taylor Swift'
+GROUP BY artist_name, artist_country;
+```
+:::
+
+::: {.answer}
+**54.** The country of one artist is stored 54 times. If it were wrong, 54 cells would be wrong. Lecture 8 shows what happens.
+:::
+
+## The stock sheet puts a list in one cell
+
+::: {.sql db="records"}
+```sql
+SELECT album_title, formats, prices
+FROM stock_sheet
+LIMIT 5;
+```
+:::
+
+::: {.answer}
+*Folklore* has **three formats in one cell and three prices in another**. You can't ask SQL "what does the vinyl cost?" without cutting text apart. A column should hold one value per row.
+:::
+
+## Design starts with requirements
+
+- **Requirements** are a plain statement of what the database must store and what questions it must answer.
+- Write them before you draw anything. A design built without them stores the wrong things.
+- The sources are the people who use the data, and their current sheets.
+
+::: {.more}
+Real requirements come from interviews, forms, reports, and the old spreadsheets. Here, one paragraph stands in for all of that.
+:::
+
+## The shop's requirements
+
+::: {.incremental}
+- The shop sells albums on vinyl, CD, and cassette. An album has one artist, and an artist can have many albums.
+- Each album in each format has its own price and a count of copies on the shelf.
+- A customer gives a name, email, and city. A walk-in customer may give nothing.
+- A sale has a date and a way of paying, and can include several products, in any quantity.
+- The shop must know what was paid for each product, even after prices change.
+:::
+
+## Entities are the nouns the shop must keep track of
+
+An **entity** is a kind of thing the database stores facts about. Each becomes a table.
+
+| Entity | One of them is | Noun in the requirements |
+|:--|:--|:--|
+| artist | a person or a group | "artist" |
+| album | one record, such as *Rumours* | "album" |
+| product | an album in one format | "album in each format" |
+| customer | a person who buys | "customer" |
+| sale | one visit to the till | "sale" |
+| sale item | one product on one sale | "several products" |
+
+## Attributes are the facts about an entity
+
+An **attribute** is one fact about an entity. Each becomes a column.
+
+| Entity | Attributes |
+|:--|:--|
+| artist | name, country, kind (solo or group) |
+| album | title, release year, genre |
+| product | format, price, stock |
+| customer | first name, last name, email, city, date joined |
+| sale | date, how it was paid |
+
+- Each entity also gets an **identifier**: a value that is different for every one, which becomes the primary key. Names are poor identifiers, because two artists can share one.
+
+## A relationship links two entities
+
+A **relationship** says how rows of one entity connect to rows of another. **Cardinality** says how many on each side.
+
+| Relationship | Cardinality |
+|:--|:--|
+| an artist makes albums | **one-to-many** |
+| an album is sold as products | **one-to-many** |
+| a customer makes sales | **one-to-many** |
+| a sale includes products | **many-to-many** |
+
+- In a one-to-many link, the foreign key goes on the "many" side: `albums.artist_id`.
+
+## Check your understanding {.check}
+
+Each album has one artist. An artist can have many albums. Where does the foreign key go?
+
+A.  In `artists`, as `album_id`
+B.  In `albums`, as `artist_id`
+C.  In both tables
+D.  In a third table, always
+
+::: {.answer}
+**B.** The foreign key goes on the "many" side and holds the key of the "one" side. A would need one cell to hold many album ids. D is only needed for many-to-many.
+:::
+
+## Cardinality is a rule you can test in the data
+
+Does every artist have an album? Sort the artists by how many they have.
+
+::: {.sql db="records"}
+```sql
+SELECT a.name, COUNT(al.album_id) AS albums
+FROM artists a
+LEFT JOIN albums al ON al.artist_id = a.artist_id
+GROUP BY a.name
+ORDER BY albums, a.name
+LIMIT 3;
+```
+:::
+
+::: {.answer}
+**No: Doechii has 0 albums.** So an artist has *zero* or many albums, and the design must allow that.
+:::
+
+## Your turn: products never sold {.check}
+
+Can a product exist that was never sold? Count the products that appear on no sale. The `NOT IN` below finds product ids missing from `sale_items`. Change the query to **count** them.
+
+::: {.sql db="records"}
+```sql
+SELECT product_id, format
+FROM products
+WHERE product_id NOT IN (SELECT product_id FROM sale_items);
+```
+
+```{.sql .solution}
+SELECT COUNT(*) AS products_never_sold
+FROM products
+WHERE product_id NOT IN (SELECT product_id FROM sale_items);
+```
+:::
+
+::: {.answer}
+**9.** A product has *zero* or many sale items, so that end of the line needs the "zero" circle.
+:::
+
+## Mistake: a many-to-many link can't be one column
+
+A sale has many products, and a product is on many sales. A column holds one value, so this is the stock sheet's mistake again:
+
+| sale_id | customer | products |
+|--:|:--|:--|
+| 2 | 25 | 19, 22, 46 |
+
+- **Fix:** add a table between them, with one row for each product on each sale. That is `sale_items`.
+- Its key is the pair (`sale_id`, `product_id`). Each column is also a foreign key.
+
+| sale_id | product_id | quantity | unit_price |
+|--:|--:|--:|--:|
+| 2 | 19 | 1 | 24.99 |
+| 2 | 22 | 1 | 9.99 |
+| 2 | 46 | 1 | 34.99 |
+
+## Discuss {.prompt}
+
+[Think of something you keep track of: a team roster, a collection, a job's schedule. What are its entities, and which is the "many" side of each relationship? What would you get wrong if you only had one sheet?]{.prompt-question}
+
+# Part 2: Levels, diagrams, and documents
+
+## A schema is described at three levels
+
+| Level | Shows | Made for |
+|:--|:--|:--|
+| **Conceptual** | entities and relationships | the people who run the shop |
+| **Logical** | tables, columns, keys, links | database designers |
+| **Physical** | data types, rules, storage in one DBMS | the people who build it |
+
+- Each level adds detail to the one before. The logical level doesn't depend on which DBMS you choose; the physical level does.
+
+::: {.more}
+The entity-relationship model came from Peter Chen in 1976 [@chen1976]. The DataSys+ objectives name the logical and physical levels [@comptia2025datasys]; the conceptual level is the usual first step before them.
+:::
+
+## The same fact at each level
+
+| Level | How the sale-to-customer link looks |
+|:--|:--|
+| Conceptual | A customer makes sales. |
+| Logical | `sales` has a foreign key `customer_id` that points to `customers`. |
+| Physical | `customer_id` is a whole number. It may be empty. It must match a customer. |
+
+- Only the physical level says "whole number" and "may be empty".
+- Lecture 9 writes the physical level in SQL.
+
+## Check your understanding {.check}
+
+A designer lists each table's columns and marks the primary and foreign keys. She has not chosen data types. Which level is this?
+
+A.  Conceptual
+B.  Logical
+C.  Physical
+D.  Requirements
+
+::: {.answer}
+**B.** Tables, columns, and keys are the logical level. A shows only entities and relationships. C would add data types and rules for one DBMS.
+:::
+
+## The ERD for the six tables
+
+```{=html}
+<div style="background:#2D2C42;border-radius:8px;padding:6px;margin:0 auto;width:fit-content"><svg viewBox="0 0 1010 470" width="1010" role="img" aria-label="Entity relationship diagram of the six record store tables" font-family="sans-serif"><rect x="20" y="20" width="250" height="138" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="20" y1="54" x2="270" y2="54" stroke="#F1E4C3" stroke-width="1.5"/><text x="145.0" y="44" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">artists</text><text x="32" y="73" fill="#F1E4C3" font-size="17">artist_id</text><text x="258" y="73" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="32" y="99" fill="#F1E4C3" font-size="17">name</text><text x="32" y="125" fill="#F1E4C3" font-size="17">country</text><text x="32" y="151" fill="#F1E4C3" font-size="17">kind</text><rect x="380" y="20" width="250" height="164" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="380" y1="54" x2="630" y2="54" stroke="#F1E4C3" stroke-width="1.5"/><text x="505.0" y="44" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">albums</text><text x="392" y="73" fill="#F1E4C3" font-size="17">album_id</text><text x="618" y="73" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="392" y="99" fill="#F1E4C3" font-size="17">title</text><text x="392" y="125" fill="#F1E4C3" font-size="17">artist_id</text><text x="618" y="125" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="392" y="151" fill="#F1E4C3" font-size="17">release_year</text><text x="392" y="177" fill="#F1E4C3" font-size="17">genre</text><rect x="740" y="20" width="250" height="164" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="740" y1="54" x2="990" y2="54" stroke="#F1E4C3" stroke-width="1.5"/><text x="865.0" y="44" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">products</text><text x="752" y="73" fill="#F1E4C3" font-size="17">product_id</text><text x="978" y="73" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="752" y="99" fill="#F1E4C3" font-size="17">album_id</text><text x="978" y="99" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="752" y="125" fill="#F1E4C3" font-size="17">format</text><text x="752" y="151" fill="#F1E4C3" font-size="17">price</text><text x="752" y="177" fill="#F1E4C3" font-size="17">stock</text><rect x="20" y="260" width="250" height="190" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="20" y1="294" x2="270" y2="294" stroke="#F1E4C3" stroke-width="1.5"/><text x="145.0" y="284" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">customers</text><text x="32" y="313" fill="#F1E4C3" font-size="17">customer_id</text><text x="258" y="313" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="32" y="339" fill="#F1E4C3" font-size="17">first_name</text><text x="32" y="365" fill="#F1E4C3" font-size="17">last_name</text><text x="32" y="391" fill="#F1E4C3" font-size="17">email</text><text x="32" y="417" fill="#F1E4C3" font-size="17">city</text><text x="32" y="443" fill="#F1E4C3" font-size="17">joined</text><rect x="380" y="260" width="250" height="138" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="380" y1="294" x2="630" y2="294" stroke="#F1E4C3" stroke-width="1.5"/><text x="505.0" y="284" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">sales</text><text x="392" y="313" fill="#F1E4C3" font-size="17">sale_id</text><text x="618" y="313" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK</text><text x="392" y="339" fill="#F1E4C3" font-size="17">customer_id</text><text x="618" y="339" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">FK</text><text x="392" y="365" fill="#F1E4C3" font-size="17">sale_date</text><text x="392" y="391" fill="#F1E4C3" font-size="17">payment</text><rect x="740" y="260" width="250" height="138" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><line x1="740" y1="294" x2="990" y2="294" stroke="#F1E4C3" stroke-width="1.5"/><text x="865.0" y="284" text-anchor="middle" fill="#F2B544" font-size="20" font-weight="700">sale_items</text><text x="752" y="313" fill="#F1E4C3" font-size="17">sale_id</text><text x="978" y="313" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK, FK</text><text x="752" y="339" fill="#F1E4C3" font-size="17">product_id</text><text x="978" y="339" text-anchor="end" fill="#4CD3E6" font-size="15" font-weight="700">PK, FK</text><text x="752" y="365" fill="#F1E4C3" font-size="17">quantity</text><text x="752" y="391" fill="#F1E4C3" font-size="17">unit_price</text><line x1="270" y1="90" x2="380" y2="90" stroke="#F1E4C3" stroke-width="2.5"/><line x1="298.0" y1="81.0" x2="298.0" y2="99.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="306.0" y1="81.0" x2="306.0" y2="99.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="362.0" y1="90.0" x2="380.0" y2="100.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="362.0" y1="90.0" x2="380.0" y2="80.0" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="353.0" cy="90.0" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="630" y1="90" x2="740" y2="90" stroke="#F1E4C3" stroke-width="2.5"/><line x1="658.0" y1="81.0" x2="658.0" y2="99.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="666.0" y1="81.0" x2="666.0" y2="99.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="722.0" y1="90.0" x2="740.0" y2="100.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="722.0" y1="90.0" x2="740.0" y2="80.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="710.0" y1="99.0" x2="710.0" y2="81.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="865" y1="184" x2="865" y2="260" stroke="#F1E4C3" stroke-width="2.5"/><line x1="874.0" y1="212.0" x2="856.0" y2="212.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="874.0" y1="220.0" x2="856.0" y2="220.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="865.0" y1="242.0" x2="855.0" y2="260.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="865.0" y1="242.0" x2="875.0" y2="260.0" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="865.0" cy="233.0" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="630" y1="340" x2="740" y2="340" stroke="#F1E4C3" stroke-width="2.5"/><line x1="658.0" y1="331.0" x2="658.0" y2="349.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="666.0" y1="331.0" x2="666.0" y2="349.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="722.0" y1="340.0" x2="740.0" y2="350.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="722.0" y1="340.0" x2="740.0" y2="330.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="710.0" y1="349.0" x2="710.0" y2="331.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="270" y1="340" x2="380" y2="340" stroke="#F1E4C3" stroke-width="2.5"/><line x1="298.0" y1="331.0" x2="298.0" y2="349.0" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="313.0" cy="340.0" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/><line x1="362.0" y1="340.0" x2="380.0" y2="350.0" stroke="#F1E4C3" stroke-width="2.5"/><line x1="362.0" y1="340.0" x2="380.0" y2="330.0" stroke="#F1E4C3" stroke-width="2.5"/><circle cx="353.0" cy="340.0" r="6" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2.5"/></svg></div>
+```
+
+[Read from the table that has the **PK**: is each line one, or zero or many?]{.source-line}
+
+## Reading the diagram, line by line
+
+::: {.incremental}
+- `artists` to `albums`: each album has **exactly one** artist. An artist has **zero or many** albums.
+- `sales` to `customers`: a sale has **zero or one** customer. The circle is the walk-in sale.
+- `sales` to `sale_items`: a sale has **one or many** items. Each item belongs to **exactly one** sale.
+- `products` to `sale_items`: a product is on **zero or many** items.
+:::
+
+::: {.more}
+This is a logical-level diagram: it shows columns and keys, but not data types.
+:::
+
+## Why `sale_items` keeps its own `unit_price`
+
+`products.price` is today's price. Compare it with the price paid.
+
+::: {.sql db="records"}
+```sql
+SELECT si.sale_id, p.price AS today, si.unit_price AS paid
+FROM sale_items si JOIN products p
+  ON p.product_id = si.product_id
+WHERE si.unit_price < p.price LIMIT 4;
+```
+:::
+
+::: {.answer}
+**They differ.** Without `unit_price`, changing a price would change past sales.
+:::
+
+## Your turn: how many sold below today's price {.check}
+
+**Count** the sale items whose `unit_price` is below today's `price`.
+
+::: {.sql db="records"}
+```sql
+SELECT si.sale_id, p.price, si.unit_price
+FROM sale_items si
+JOIN products p ON p.product_id = si.product_id
+WHERE si.unit_price < p.price;
+```
+
+```{.sql .solution}
+SELECT COUNT(*) AS sold_below
+FROM sale_items si
+JOIN products p ON p.product_id = si.product_id
+WHERE si.unit_price < p.price;
+```
+:::
+
+::: {.answer}
+**35.** Copying the price is not careless repetition: the two values answer different questions.
+:::
+
+## A data dictionary documents every column
+
+- A **data dictionary** is a document that describes the data: each table and column, what it means, and what it may hold.
+- It lets a new person read the database without guessing. A column called `stock` could mean copies sold or copies left.
+- The ERD shows the shape. The dictionary gives the meaning.
+
+| An entry holds | Example for `products.stock` |
+|:--|:--|
+| Name | `stock` |
+| Data type | whole number |
+| May be empty? | no |
+| Default | 0 |
+| Meaning and rules | copies on the shelf now; never below 0 |
+
+## A data dictionary for `products`
+
+| Column | Type | Empty? | Key | Meaning |
+|:--|:--|:--|:--|:--|
+| `product_id` | whole number | no | PK | identifies one album in one format |
+| `album_id` | whole number | no | FK | the album, from `albums` |
+| `format` | text | no | | vinyl, CD, or cassette |
+| `price` | number, 2 decimals | no | | today's price in dollars; above 0 |
+| `stock` | whole number | no | | copies on the shelf; 0 or more |
+
+- A pair (`album_id`, `format`) is never repeated.
+
+## The database keeps its own dictionary
+
+PostgreSQL lists every column in `information_schema.columns` [@postgresql_infoschema]. **Predict:** will it list all five?
+
+::: {.sql db="records"}
+```sql
+SELECT column_name, data_type, is_nullable, column_default
+FROM information_schema.columns
+WHERE table_name = 'products'
+ORDER BY ordinal_position;
+```
+:::
+
+::: {.answer}
+**Yes**, with type, empty-or-not, and default. It can't hold a column's *meaning*. People write that.
+:::
+
+## Your turn: the dictionary for `customers` {.check}
+
+Show the name, type, and empty-or-not of each **`customers`** column.
+
+::: {.sql db="records"}
+```sql
+SELECT column_name, data_type, is_nullable, column_default
+FROM information_schema.columns
+WHERE table_name = 'products'
+ORDER BY ordinal_position;
+```
+
+```{.sql .solution}
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_name = 'customers'
+ORDER BY ordinal_position;
+```
+:::
+
+::: {.answer}
+Only `email` may be empty: some customers gave none.
+:::
+
+## Discuss {.prompt}
+
+[The shop wants to store a customer's phone number. Which level of design do you change first, and what does the data dictionary need?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+[Name one entity from the shop, one relationship it has, and the cardinality of that relationship.]{.prompt-question}
+
+## Coming up next
+
+**Lecture 8: One Fact, One Place.** Why does changing an artist's name mean fixing 40 rows? Normalization is the method that splits the sheets into the six tables.
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Schema
+: The design of a database: its tables, columns, and links.
+
+Requirements
+: A plain statement of what a database must store and which questions it must answer.
+
+Entity
+: A kind of thing a database stores facts about. It becomes a table.
+
+Attribute
+: One fact about an entity. It becomes a column.
+
+Relationship
+: A link between two entities.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Cardinality
+: How many rows on each side of a relationship: one-to-many, many-to-many.
+
+Conceptual, logical, physical
+: Three levels of a schema: entities and links; tables, columns, and keys; data types and rules for one DBMS.
+
+ERD
+: Entity relationship diagram: a drawing of tables and their links.
+
+Data dictionary
+: A document describing each table and column: its type, rules, and meaning.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Record store data:** an invented shop. The albums and artists are real. The customers, prices, stock, and sales are made up.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

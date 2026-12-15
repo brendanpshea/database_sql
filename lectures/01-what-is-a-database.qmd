@@ -298,7 +298,7 @@ VALUES (13, 'Banana Films', 'banana', 'Rochester, Minnesota');
 
 ## Create, then read
 
-::: {.sql db="movies"}
+::: {.sql db="movies" rerun="differs"}
 ```sql
 INSERT INTO studios (studio_id, name, founded, headquarters)
 VALUES (13, 'Yellowjacket Films', 2026, 'Rochester, Minnesota');

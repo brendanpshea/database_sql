@@ -1,0 +1,545 @@
+---
+title: "Code Around the Database: Triggers, Procedures, Scripts, and ORMs"
+subtitle: "Databases and SQL · Lecture 12"
+lecture-id: code-in-the-database
+datasys: ["1.2", "1.3", "1.4"]
+---
+
+## Bell ringer {.prompt}
+
+[You tap "Buy" in an app. Something writes a database query and sends it. Who or what wrote it, and where was it written?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** you made queries faster. An **index** lets the database find rows without reading the whole table.
+
+What does an index cost?
+
+::: {.answer}
+**Space, and slower changes.** The index is stored on disk, and every `INSERT`, `UPDATE`, or `DELETE` must keep it up to date. An index helps reads and costs something on writes.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Create** a function, a stored procedure, and a trigger, and say what starts each one. [DataSys+ 1.2]{.objective}
+2. **Compare** server-side and client-side scripts, and name the scripting languages and tools the exam lists. [DataSys+ 1.3]{.objective}
+3. **Explain** what an object-relational mapper (ORM) is, and read the SQL it generates. [DataSys+ 1.4]{.objective}
+4. **Describe** how to check generated SQL for validity and for its cost to the server, and how to fix a slow pattern. [DataSys+ 1.4]{.objective}
+
+::: {.more}
+This lecture covers three exam objectives: SQL programming (part of 1.2), scripting methods and environments (1.3), and the impact of programming on database performance (1.4) [@comptia2025datasys].
+:::
+
+# Part 1: Code that runs in the database
+
+## Almost no one types SQL into a live database
+
+```{=html}
+<div style="background:#2D2C42;border-radius:8px;padding:6px;margin:0 auto;width:fit-content"><svg viewBox="0 0 1190 190" width="1130" role="img" aria-label="A person uses an application, which sends SQL text to the database" font-family="sans-serif"><rect x="20" y="45" width="220" height="100" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><text x="130" y="90" text-anchor="middle" fill="#F2B544" font-size="24" font-weight="700">A person</text><text x="130" y="122" text-anchor="middle" fill="#F1E4C3" font-size="17">taps a button</text><rect x="330" y="45" width="220" height="100" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><text x="440" y="90" text-anchor="middle" fill="#F2B544" font-size="24" font-weight="700">An application</text><text x="440" y="122" text-anchor="middle" fill="#F1E4C3" font-size="17">website or phone app</text><rect x="640" y="45" width="220" height="100" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><text x="750" y="90" text-anchor="middle" fill="#F2B544" font-size="24" font-weight="700">SQL text</text><text x="750" y="122" text-anchor="middle" fill="#F1E4C3" font-size="17">a query as a string</text><rect x="950" y="45" width="220" height="100" rx="4" fill="#3B3A55" stroke="#F1E4C3" stroke-width="2"/><text x="1060" y="90" text-anchor="middle" fill="#F2B544" font-size="24" font-weight="700">The database</text><text x="1060" y="122" text-anchor="middle" fill="#F1E4C3" font-size="17">the DBMS runs it</text><line x1="240" y1="95" x2="328" y2="95" stroke="#4CD3E6" stroke-width="3"/><line x1="330" y1="95" x2="316" y2="86" stroke="#4CD3E6" stroke-width="3"/><line x1="330" y1="95" x2="316" y2="104" stroke="#4CD3E6" stroke-width="3"/><line x1="550" y1="95" x2="638" y2="95" stroke="#4CD3E6" stroke-width="3"/><line x1="640" y1="95" x2="626" y2="86" stroke="#4CD3E6" stroke-width="3"/><line x1="640" y1="95" x2="626" y2="104" stroke="#4CD3E6" stroke-width="3"/><line x1="860" y1="95" x2="948" y2="95" stroke="#4CD3E6" stroke-width="3"/><line x1="950" y1="95" x2="936" y2="86" stroke="#4CD3E6" stroke-width="3"/><line x1="950" y1="95" x2="936" y2="104" stroke="#4CD3E6" stroke-width="3"/></svg></div>
+```
+
+- An **application** is a program people use: a website, a phone app, a cash register.
+- The application builds the SQL and sends it. The person never sees it.
+
+## An application keeps its SQL as text inside its code
+
+This is **Python**, a programming language. Four lines, no need to write them yourself.
+
+```python
+import psycopg
+with psycopg.connect("dbname=records") as conn:
+    rows = conn.execute(
+        "SELECT title FROM albums WHERE release_year = %s", (2019,)
+    ).fetchall()
+```
+
+- Line 2 connects to the database. Line 4 sends the SQL. The `%s` is a slot, filled with `2019`.
+- `rows` then holds 5 album titles. The app shows them on a page.
+
+::: {.more}
+The slot matters. Never paste a user's typing straight into SQL text: a person could type SQL of their own. That attack is called SQL injection. Sending the value separately, as here, prevents it.
+:::
+
+## Code can also live inside the database
+
+| Kind | What starts it | Gives back |
+|:--|:--|:--|
+| **Function** | a query that names it | one value |
+| **Stored procedure** | the word `CALL` | nothing (it does a job) |
+| **Trigger** | a change to a table, automatically | nothing (it reacts) |
+
+- All three are saved in the database and run there. PostgreSQL's language for them is **PL/pgSQL**: SQL plus variables and steps [@pg_plpgsql].
+- This is **SQL programming**. Today's code is only a few lines each.
+
+## A function takes values in and gives one value back
+
+::: {.sql db="records"}
+```sql
+CREATE OR REPLACE FUNCTION price_with_tax(p NUMERIC)
+RETURNS NUMERIC LANGUAGE plpgsql AS $$
+BEGIN RETURN ROUND(p * 1.07, 2); END; $$;
+
+SELECT price_with_tax(20.00);
+```
+:::
+
+::: {.answer}
+**21.40.** `p` is the value passed in. `RETURN` hands back 20.00 times 1.07, rounded to 2 places.
+
+::: {.more}
+`CREATE OR REPLACE` makes the box safe to run again. The `$$` pairs mark where the function body starts and ends.
+:::
+:::
+
+## Your turn: a 10% rate, used on a column {.check}
+
+Change the rate to **1.10**. Show product 5 with its price with tax.
+
+::: {.sql db="records"}
+```sql
+CREATE OR REPLACE FUNCTION price_with_tax(p NUMERIC)
+RETURNS NUMERIC LANGUAGE plpgsql AS $$
+BEGIN RETURN ROUND(p * 1.07, 2); END; $$;
+SELECT price, price_with_tax(price) AS with_tax
+FROM products WHERE product_id = 5;
+```
+
+```{.sql .solution}
+CREATE OR REPLACE FUNCTION price_with_tax(p NUMERIC)
+RETURNS NUMERIC LANGUAGE plpgsql AS $$
+BEGIN RETURN ROUND(p * 1.10, 2); END; $$;
+SELECT price, price_with_tax(price) AS with_tax
+FROM products WHERE product_id = 5;
+```
+:::
+
+::: {.answer}
+Change `1.07` to `1.10`. The result is 29.99 and 32.99. A function is used in a query like any value.
+:::
+
+## A stored procedure does a job, and you start it with CALL
+
+::: {.sql db="records"}
+```sql
+CREATE OR REPLACE PROCEDURE set_price(pid INTEGER, newp NUMERIC)
+LANGUAGE plpgsql AS $$ BEGIN
+  UPDATE products SET price = newp WHERE product_id = pid; END; $$;
+CALL set_price(2, 12.99);
+SELECT product_id, price FROM products WHERE product_id = 2;
+```
+:::
+
+::: {.answer}
+**Price 12.99.** The procedure ran one `UPDATE` and returned no value.
+:::
+
+## Calling a procedure with SELECT is an error
+
+**Predict:** a procedure is not a function. What happens?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE OR REPLACE PROCEDURE set_price(pid INTEGER, newp NUMERIC)
+LANGUAGE plpgsql AS $$ BEGIN
+  UPDATE products SET price = newp WHERE product_id = pid; END; $$;
+```
+
+```sql
+SELECT set_price(2, 12.99);
+```
+:::
+
+::: {.answer}
+**Refused: use `CALL`.** `SELECT` is for functions.
+:::
+
+## A trigger runs by itself when a table changes
+
+- A **trigger** is code the database starts automatically when a row is inserted, updated, or deleted.
+- It is attached to one table and one kind of change. Nobody has to remember to call it.
+- Inside it, **`OLD`** is the row before the change and **`NEW`** is the row after.
+
+| Part | Choices |
+|:--|:--|
+| When | `BEFORE` or `AFTER` the change |
+| Which change | `INSERT`, `UPDATE`, or `DELETE` |
+| How often | `FOR EACH ROW` (once per changed row) |
+
+## Build a trigger that logs every price change
+
+::: {.sql db="records"}
+```sql
+CREATE TABLE IF NOT EXISTS price_log (log_id SERIAL PRIMARY KEY,
+  product_id INTEGER, old_price NUMERIC, new_price NUMERIC);
+CREATE OR REPLACE FUNCTION log_price() RETURNS TRIGGER AS $$
+BEGIN INSERT INTO price_log (product_id, old_price, new_price)
+  VALUES (OLD.product_id, OLD.price, NEW.price);
+  RETURN NEW; END; $$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER price_audit AFTER UPDATE ON products
+FOR EACH ROW WHEN (OLD.price IS DISTINCT FROM NEW.price)
+EXECUTE FUNCTION log_price();
+```
+:::
+
+- Three parts: a log table, a function that writes to it, and a trigger that calls it [@pg_triggers].
+
+::: {.more}
+`SERIAL` numbers each new log row 1, 2, 3 by itself. `AFTER UPDATE` fires it after each updated row. `WHEN (... IS DISTINCT FROM ...)` skips an update that leaves the price as it was. `CREATE OR REPLACE` and `IF NOT EXISTS` let you run the whole box again. To record when a change happened, add a `changed_at TIMESTAMP DEFAULT now()` column to the log table.
+:::
+
+## Change a price, then read the log
+
+**Predict:** how many rows will the log hold for product 3?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS price_log (log_id SERIAL PRIMARY KEY,
+  product_id INTEGER, old_price NUMERIC, new_price NUMERIC);
+CREATE OR REPLACE FUNCTION log_price() RETURNS TRIGGER AS $$
+BEGIN INSERT INTO price_log (product_id, old_price, new_price)
+  VALUES (OLD.product_id, OLD.price, NEW.price);
+  RETURN NEW; END; $$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER price_audit AFTER UPDATE ON products
+FOR EACH ROW WHEN (OLD.price IS DISTINCT FROM NEW.price)
+EXECUTE FUNCTION log_price();
+UPDATE products SET price = 29.99 WHERE product_id = 3;
+DELETE FROM price_log WHERE product_id = 3;
+```
+
+```sql
+UPDATE products SET price = 27.99 WHERE product_id = 3;
+SELECT product_id, old_price, new_price
+FROM price_log WHERE product_id = 3 ORDER BY log_id;
+```
+:::
+
+::: {.answer}
+**One row: 29.99 to 27.99.** Nobody asked for a log entry. The trigger wrote it.
+:::
+
+## The trigger ignores an update that changes nothing
+
+**Predict:** this sets the same price again. Will the log grow?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS price_log (log_id SERIAL PRIMARY KEY,
+  product_id INTEGER, old_price NUMERIC, new_price NUMERIC);
+CREATE OR REPLACE FUNCTION log_price() RETURNS TRIGGER AS $$
+BEGIN INSERT INTO price_log (product_id, old_price, new_price)
+  VALUES (OLD.product_id, OLD.price, NEW.price);
+  RETURN NEW; END; $$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER price_audit AFTER UPDATE ON products
+FOR EACH ROW WHEN (OLD.price IS DISTINCT FROM NEW.price)
+EXECUTE FUNCTION log_price();
+UPDATE products SET price = 29.99 WHERE product_id = 3;
+DELETE FROM price_log WHERE product_id = 3;
+UPDATE products SET price = 27.99 WHERE product_id = 3;
+```
+
+```sql
+UPDATE products SET price = 27.99 WHERE product_id = 3;
+SELECT COUNT(*) AS log_rows FROM price_log WHERE product_id = 3;
+```
+:::
+
+::: {.answer}
+**It stays at 1.** The `WHEN` test found `OLD.price` and `NEW.price` equal, so the trigger did not fire. Without that test, every unchanged save would add a useless row.
+:::
+
+## Your turn: log a change to product 4 {.check}
+
+Change the new price from 10.99 to **12.99**. Show the newest log row for product 4.
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS price_log (log_id SERIAL PRIMARY KEY,
+  product_id INTEGER, old_price NUMERIC, new_price NUMERIC);
+CREATE OR REPLACE FUNCTION log_price() RETURNS TRIGGER AS $$
+BEGIN INSERT INTO price_log (product_id, old_price, new_price)
+  VALUES (OLD.product_id, OLD.price, NEW.price);
+  RETURN NEW; END; $$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER price_audit AFTER UPDATE ON products
+FOR EACH ROW WHEN (OLD.price IS DISTINCT FROM NEW.price)
+EXECUTE FUNCTION log_price();
+UPDATE products SET price = 11.99 WHERE product_id = 4;
+DELETE FROM price_log WHERE product_id = 4;
+```
+
+```sql
+UPDATE products SET price = 10.99 WHERE product_id = 4;
+SELECT product_id, new_price FROM price_log
+WHERE product_id = 4 ORDER BY log_id DESC LIMIT 1;
+```
+
+```{.sql .solution}
+UPDATE products SET price = 12.99 WHERE product_id = 4;
+SELECT product_id, new_price FROM price_log
+WHERE product_id = 4 ORDER BY log_id DESC LIMIT 1;
+```
+:::
+
+::: {.answer}
+Change `10.99` to `12.99`. The newest log row shows `new_price` 12.99.
+:::
+
+## Check your understanding {.check}
+
+A shop wants every price change recorded, whether it was made by the website, a script, or someone typing SQL. What should it use?
+
+A.  A function that the website calls
+B.  A stored procedure that staff are told to use
+C.  A trigger on the `products` table
+D.  A Python script that runs once a day
+
+::: {.answer}
+**C.** A trigger fires on every change to the table, whoever makes it. A and B only work when someone remembers to call them. D misses changes made between runs, and cannot say what the old price was.
+:::
+
+## Discuss {.prompt}
+
+[Code in the database runs for every program that uses it. Code in an application runs only in that application. What should live in each place? Think of a rule about prices.]{.prompt-question}
+
+# Part 2: Scripts and ORMs
+
+## Server-side code runs in the database. Client-side code runs elsewhere.
+
+| | Server side | Client side |
+|:--|:--|:--|
+| Runs on | the database server | the user's computer or the application's server |
+| Examples | functions, procedures, triggers | a Python script, a phone app |
+| Data travels | stays in the database | rows are sent to the script |
+| Strength | fast, same rule for everyone | easy to change, any language |
+
+- A **script** is a short program, saved in a file, that does a task for you.
+- **Server-side** means it runs on the database server. **Client-side** means it runs on the machine that asks.
+
+## Five scripting languages the exam names
+
+| Language | Typical use | One line |
+|:--|:--|:--|
+| **PowerShell** | automating Windows (and other) systems | `Get-ChildItem *.sql` |
+| **Python** | data work, apps, and automation | `print("hello")` |
+| **Unix shell** | chaining commands on Linux and macOS | `ls *.sql` |
+| **Perl** | an older language, still used for system and text scripts | `print "hello\n";` |
+| **PHP** | web pages built on a server | `<?php echo "hello"; ?>` |
+
+- All five can send SQL to a database. **PHP** means "PHP: Hypertext Preprocessor" [@php_intro].
+- These lines are static examples. Only SQL runs here.
+
+## The command line runs a script with one typed line
+
+A **command-line interface (CLI)** is a way to use a program by typing commands. `psql` is PostgreSQL's CLI. This **Unix shell** script saves a report:
+
+```bash
+#!/bin/bash
+psql -d records -c "SELECT COUNT(*) FROM sales;" > report.txt
+```
+
+- Line 2 runs one query and writes the answer to `report.txt`. A scheduler can run the file every night.
+- An **integrated development environment (IDE)** is one program for writing, running, and fixing scripts. Visual Studio Code and PyCharm are IDEs. **IDE scripting** is the same work done inside one.
+
+## An ORM turns code objects into SQL
+
+- An **object-relational mapper (ORM)** is a library that maps tables to objects in a programming language, so the programmer writes code and not SQL.
+- The ORM writes the SQL and sends it. This is **SQLAlchemy** (Python):
+
+```python
+stmt = (select(Product.product_id, Product.format, Product.price)
+        .where(Product.format == "vinyl")
+        .order_by(Product.price.desc(), Product.product_id).limit(3))
+```
+
+- `Product` stands for the `products` table. One line of code gives one query.
+
+## Five tools in the exam's ORM list
+
+| Tool | Language | What it is |
+|:--|:--|:--|
+| **Hibernate** | Java | an ORM [@hibernate_orm] |
+| **Entity Framework** | C# and .NET | Microsoft's ORM [@ms_ef] |
+| **SQLAlchemy** | Python | an ORM and SQL toolkit [@sqlalchemy_about] |
+| **Ebean** | Java | an ORM [@ebean_orm] |
+| **dbt** (data build tool) | SQL files | builds tables and views from `SELECT` files [@dbt_intro] |
+
+- dbt is not an ORM. You write SQL, and dbt runs it in order to build the tables analysts use.
+
+## Always read the SQL the ORM wrote
+
+```sql
+SELECT products.product_id, products.format, products.price
+FROM products WHERE products.format = %(format_1)s
+ORDER BY products.price DESC, products.product_id
+LIMIT %(param_1)s
+```
+
+SQL like this goes to the server. Fill in `'vinyl'` and `3`:
+
+::: {.sql db="records"}
+```sql
+SELECT product_id, format, price FROM products
+WHERE format = 'vinyl'
+ORDER BY price DESC, product_id LIMIT 3;
+```
+:::
+
+::: {.more}
+This SQL is written to show the idea. The exact text an ORM prints differs by tool and version, which is one more reason to read what your own tool sends.
+:::
+
+## Your turn: the SQL for the three dearest CDs {.check}
+
+The code now says `Product.format == "CD"`. Change the query to match.
+
+::: {.sql db="records"}
+```sql
+SELECT product_id, format, price FROM products
+WHERE format = 'vinyl'
+ORDER BY price DESC, product_id LIMIT 3;
+```
+
+```{.sql .solution}
+SELECT product_id, format, price FROM products
+WHERE format = 'CD'
+ORDER BY price DESC, product_id LIMIT 3;
+```
+:::
+
+::: {.answer}
+Change `'vinyl'` to `'CD'`. Products 6, 12 and 28 cost 14.99. Reading generated SQL is how you confirm the code asks what you meant.
+:::
+
+## One line of ORM code can send many queries
+
+Show the formats and prices of three albums. A loop can do it like this:
+
+```sql
+SELECT album_id, title FROM albums LIMIT 3;
+SELECT * FROM products WHERE album_id = 1;
+SELECT * FROM products WHERE album_id = 2;
+SELECT * FROM products WHERE album_id = 3;
+```
+
+- Line 1 lists the albums. Lines 2 to 4 each fetch one album's products.
+- That is 4 queries. For all 47 albums it is 48. This is the **N + 1 problem**: 1 query for the list, then N more.
+- Each query has a cost: a trip to the server, and a plan.
+
+## Remediate: one join does the same work in one trip
+
+**Predict:** how many rows come back for the same three albums?
+
+::: {.sql db="records"}
+```sql
+SELECT a.title, p.format, p.price
+FROM albums a JOIN products p ON p.album_id = a.album_id
+WHERE a.album_id <= 3
+ORDER BY a.album_id, p.product_id;
+```
+:::
+
+::: {.answer}
+**6 rows in 1 query.** Two formats for each of three albums. ORMs can usually be told to join ("eager loading") so they send this instead.
+:::
+
+## Four steps check code that touches a database
+
+| Step | Question | How |
+|:--|:--|:--|
+| **Review the SQL** | what was sent? | turn on the ORM's SQL log |
+| **Confirm validity** | is the answer right? | compare with a hand-written query |
+| **Find server impact** | what does it cost? | `EXPLAIN ANALYZE`, as in Lecture 11 |
+| **Remediate** | how do we fix it? | join, add an index, select fewer columns |
+
+- Review first. You cannot judge code you have not read.
+
+## Check your understanding {.check}
+
+A page shows 47 albums. The ORM's log shows 48 queries. What is the best fix?
+
+A.  Add more memory to the application
+B.  Fetch the products with the albums in one joined query
+C.  Run the 48 queries more often
+D.  Stop using SQL
+
+::: {.answer}
+**B.** This is the N + 1 problem: one query for the list and one per album. A join returns it all in one trip. A hides the cost, and C and D do not fix it.
+:::
+
+## Discuss {.prompt}
+
+[An ORM saves a team time but hides the SQL. When would you accept that, and when would you insist on writing SQL by hand?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+1. One thing a trigger can do that an application cannot be trusted to do.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 13: Beyond Tables.** Not every kind of data fits in rows and columns. What are the other ways to store it, and when would you choose them?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+Application
+: A program people use, such as a website or phone app, that sends SQL for them.
+
+Function
+: Saved code that takes values in and gives one value back, used inside a query.
+
+Stored procedure
+: Saved code that does a job and is started with `CALL`.
+
+Trigger
+: Code the database runs by itself when a table is changed.
+
+PL/pgSQL
+: PostgreSQL's language for functions, procedures, and triggers.
+
+OLD / NEW
+: Inside a trigger, the row before and after the change.
+
+Script
+: A short program saved in a file that does a task.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Server side / client side
+: Code that runs on the database server, or on the machine that asks.
+
+CLI
+: Command-line interface: using a program by typing commands.
+
+IDE
+: Integrated development environment: one program for writing, running, and fixing code.
+
+PHP
+: PHP: Hypertext Preprocessor, a language used for web pages built on a server.
+
+ORM
+: Object-relational mapper: a library that turns code objects into SQL.
+
+dbt
+: Data build tool: it runs SQL files to build tables and views.
+
+N + 1 problem
+: One query for a list, then one more for each item, which is slow.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Record store data:** an invented shop. The albums and artists are real; the customers, prices, stock, and sales are made up.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

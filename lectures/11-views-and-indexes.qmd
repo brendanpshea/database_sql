@@ -1,0 +1,579 @@
+---
+title: "Views, Indexes, and Computed Columns"
+subtitle: "Databases and SQL · Lecture 11"
+lecture-id: views-and-indexes
+datasys: ["3.3", "3.2"]
+---
+
+## Bell ringer {.prompt}
+
+[The same query takes 4 seconds on Monday and 4 milliseconds on Tuesday. Nobody changed the question. What could have changed?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** you changed data. A sale is two changes: a new `sale_items` row and a lower `stock`. `BEGIN` starts a transaction, `COMMIT` keeps it, and `ROLLBACK` undoes it.
+
+If the power fails after the first change but before `COMMIT`, what is in the database afterward?
+
+::: {.answer}
+**Neither change.** A transaction is all or nothing. Today the data stays the same, and we change how the database stores and finds it.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Create** a view, and say what a view stores and what it does not. [DataSys+ 3.3]{.objective}
+2. **Add** a computed (generated) column to a table. [DataSys+ 3.3]{.objective}
+3. **Create** an index, and explain what it speeds up and what it costs. [DataSys+ 3.3, 3.2]{.objective}
+4. **Read** the plan from `EXPLAIN ANALYZE`, and say what statistics are. [DataSys+ 3.3]{.objective}
+5. **Use** a few habits that make queries faster. [DataSys+ 3.2]{.objective}
+
+::: {.more}
+The exam names these under creating database objects (3.3: views, indexes, statistics, computed columns) and under performance tuning (3.2: index and query optimization) [@comptia2025datasys].
+:::
+
+# Part 1: Views and computed columns
+
+## A long query can be saved under a name
+
+A report often joins several tables. Retyping the join is slow, and easy to get wrong.
+
+- A **view** is a query saved in the database under a name.
+- You use a view in `FROM`, like a table.
+- Making one is **DDL** (data definition language), like `CREATE TABLE`.
+
+```sql
+CREATE VIEW name AS SELECT ...;
+```
+
+::: {.more}
+`CREATE OR REPLACE VIEW` makes the view if it is missing and changes it if it exists. That is why the runners in this lecture use it: they work in any order and when run twice. `DROP VIEW name;` removes a view [@pg_views].
+:::
+
+## Create a view, then query it like a table
+
+**Predict first:** the view joins two tables. Will the `SELECT` need a join?
+
+::: {.sql db="records"}
+```sql
+CREATE OR REPLACE VIEW album_list AS
+SELECT al.title, ar.name AS artist, al.release_year
+FROM albums al JOIN artists ar ON ar.artist_id = al.artist_id;
+SELECT * FROM album_list WHERE release_year = 2020 ORDER BY title;
+```
+:::
+
+::: {.answer}
+**No.** The join is hidden inside `album_list`. 4 albums are from 2020.
+:::
+
+## Your turn: a view of vinyl {.check}
+
+Make the view hold only **vinyl** products, not CDs. Then press **Check**.
+
+::: {.sql db="records" ordered="true"}
+```sql
+CREATE OR REPLACE VIEW vinyl_products AS
+SELECT product_id, album_id, price
+FROM products WHERE format = 'CD';
+SELECT * FROM vinyl_products ORDER BY product_id LIMIT 5;
+```
+
+```{.sql .solution}
+CREATE OR REPLACE VIEW vinyl_products AS
+SELECT product_id, album_id, price
+FROM products WHERE format = 'vinyl';
+SELECT * FROM vinyl_products ORDER BY product_id LIMIT 5;
+```
+:::
+
+::: {.answer}
+`WHERE format = 'vinyl'`. A view is a saved `SELECT`, so change the `SELECT`.
+:::
+
+## A view stores the query, not the rows
+
+**Predict first:** we change a price in `products`. Will the view show it?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE OR REPLACE VIEW vinyl_products AS
+SELECT product_id, album_id, price
+FROM products WHERE format = 'vinyl';
+```
+
+```sql
+BEGIN;
+UPDATE products SET price = 99.00 WHERE product_id = 1;
+SELECT * FROM vinyl_products ORDER BY product_id LIMIT 3;
+```
+:::
+
+::: {.answer}
+**Yes: product 1 shows 99.00.** The view runs its `SELECT` each time. It holds no copy that could be out of date.
+:::
+
+## Undo the change
+
+The transaction from the last slide is still open. `ROLLBACK` undoes the price change.
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE OR REPLACE VIEW vinyl_products AS
+SELECT product_id, album_id, price
+FROM products WHERE format = 'vinyl';
+```
+
+```sql
+ROLLBACK;
+SELECT * FROM vinyl_products ORDER BY product_id LIMIT 3;
+```
+:::
+
+::: {.answer}
+**Product 1 is back to 39.99.** A view saves typing, and can show only some columns. It does not make a query faster: it runs the same `SELECT`.
+:::
+
+## A materialized view does store the rows
+
+| | View | Materialized view |
+|:--|:--|:--|
+| Stores | the query | the query **and** its result rows |
+| Always current | yes | no: only as of its last refresh |
+| Reading it | runs the query | reads saved rows (fast) |
+| Update it | not needed | `REFRESH MATERIALIZED VIEW name;` |
+
+- Use one when a report is slow to build, and a slightly old answer is acceptable.
+
+::: {.more}
+Create one with `CREATE MATERIALIZED VIEW name AS SELECT ...;` [@pg_views]. The saved rows take disk space, and the database does not update them when the tables change. You must refresh them, often on a schedule.
+:::
+
+## Check your understanding {.check}
+
+Which statement about a view is true?
+
+A.  It stores a copy of the rows, so reading it is faster.
+B.  It stores a query, and runs it each time the view is used.
+C.  It is the same thing as an index.
+D.  It must be refreshed after the tables change.
+
+::: {.answer}
+**B.** A is a materialized view. D is also only true of a materialized view. An index (C) is a different object, covered next.
+:::
+
+## A generated column is worked out by the database
+
+A **computed column** is calculated from other columns. PostgreSQL calls it a **generated column** [@pg_generated].
+
+::: {.sql db="records"}
+```{.sql .setup}
+DROP TABLE IF EXISTS item_totals;
+CREATE TABLE item_totals AS SELECT * FROM sale_items;
+```
+
+```sql
+ALTER TABLE item_totals ADD COLUMN line_total NUMERIC(8,2)
+  GENERATED ALWAYS AS (quantity * unit_price) STORED;
+SELECT * FROM item_totals WHERE quantity > 1 LIMIT 3;
+```
+:::
+
+::: {.answer}
+**`line_total` is `quantity` times `unit_price`.** `STORED` means it is saved with the row, and recalculated when either column changes.
+:::
+
+## You cannot write to a generated column
+
+**Predict first:** this `UPDATE` sets `line_total` by hand. Will it work?
+
+::: {.sql db="records"}
+```{.sql .setup}
+DROP TABLE IF EXISTS item_totals;
+CREATE TABLE item_totals AS SELECT * FROM sale_items;
+```
+
+```sql
+ALTER TABLE item_totals ADD COLUMN line_total NUMERIC(8,2)
+  GENERATED ALWAYS AS (quantity * unit_price) STORED;
+UPDATE item_totals SET line_total = 5.00 WHERE sale_id = 1;
+```
+:::
+
+::: {.answer}
+**Refused.** The database owns the value, so a wrong total can never be saved. Change `quantity` instead, and the total follows.
+:::
+
+## Your turn: the worth of the stock {.check}
+
+Fix the formula so `worth` is price times stock. Then **Check**.
+
+::: {.sql db="records" ordered="true"}
+```{.sql .setup}
+DROP TABLE IF EXISTS shelf;
+CREATE TABLE shelf AS SELECT product_id, price, stock FROM products;
+```
+
+```sql
+ALTER TABLE shelf ADD COLUMN worth NUMERIC(10,2)
+  GENERATED ALWAYS AS (price + stock) STORED;
+SELECT * FROM shelf WHERE stock > 0 ORDER BY product_id LIMIT 4;
+```
+
+```{.sql .solution}
+DROP TABLE IF EXISTS shelf;
+CREATE TABLE shelf AS SELECT product_id, price, stock FROM products;
+ALTER TABLE shelf ADD COLUMN worth NUMERIC(10,2)
+  GENERATED ALWAYS AS (price * stock) STORED;
+SELECT * FROM shelf WHERE stock > 0 ORDER BY product_id LIMIT 4;
+```
+:::
+
+::: {.answer}
+`(price * stock)`. A wrong formula gives wrong values, not an error.
+:::
+
+## Discuss {.prompt}
+
+[A view hides a long query behind a name. When does hiding the details help a team, and when could it confuse people?]{.prompt-question}
+
+# Part 2: Indexes and EXPLAIN
+
+## Today's table has 200,000 rows
+
+`plays` is a made-up log of 200,000 plays. Run this to build it.
+
+::: {.sql db="records"}
+```sql
+CREATE TABLE IF NOT EXISTS plays AS
+SELECT g AS play_id, (g * 7919) % 100000 AS listener_id,
+  1 + g % 47 AS album_id FROM generate_series(1, 200000) AS g;
+SELECT COUNT(*) FROM plays;
+```
+:::
+
+::: {.answer}
+**200000 rows.** `CREATE TABLE ... AS SELECT` builds a table from a query. Later slides repeat it, so each works alone.
+:::
+
+## EXPLAIN ANALYZE shows how a query was run
+
+`EXPLAIN ANALYZE` shows the **plan**. **Predict:** how many rows are read?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS plays AS
+SELECT g AS play_id, (g * 7919) % 100000 AS listener_id,
+  1 + g % 47 AS album_id FROM generate_series(1, 200000) AS g;
+DROP INDEX IF EXISTS listener_idx;
+```
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS OFF)
+SELECT * FROM plays WHERE listener_id = 4242;
+```
+:::
+
+::: {.answer}
+**All of them.** Read the scan (**Seq Scan**: every row) and the **Execution Time**. (`BUFFERS OFF` hides a detail we skip.)
+:::
+
+## An index is a sorted list that points to rows
+
+An **index** is a separate structure, kept sorted by one column, that points to the rows. Here is a piece of an index on `listener_id`.
+
+```{=html}
+<table class="parts">
+<thead><tr><th class="hl-col">listener_id</th><th>play_id (the row)</th></tr></thead>
+<tbody>
+<tr><td class="hl-col">4240</td><td>58960, 158960</td></tr>
+<tr><td class="hl-col">4241</td><td>76639, 176639</td></tr>
+<tr class="hl-row"><td class="hl-col">4242</td><td>94318, 194318</td></tr>
+<tr><td class="hl-col">4243</td><td>11997, 111997</td></tr>
+</tbody>
+</table>
+```
+
+- Because it is sorted, the database jumps to 4242 and reads only those two rows.
+
+::: {.more}
+PostgreSQL's default index is a **B-tree**, a sorted tree that finds a value in a few steps even when it holds millions [@pg_indexes].
+:::
+
+## CREATE INDEX builds one
+
+```sql
+CREATE INDEX index_name ON table_name (column_name);
+```
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS plays AS
+SELECT g AS play_id, (g * 7919) % 100000 AS listener_id,
+  1 + g % 47 AS album_id FROM generate_series(1, 200000) AS g;
+DROP INDEX IF EXISTS listener_idx;
+```
+
+```sql
+CREATE INDEX listener_idx ON plays (listener_id);
+SELECT indexdef FROM pg_indexes
+WHERE indexname = 'listener_idx';
+```
+:::
+
+::: {.answer}
+The database lists the index it just built. `pg_indexes` is a system view of every index.
+:::
+
+::: {.more}
+You did not create an index for `products`, yet it has two: `products_pkey` for the primary key and `products_album_id_format_key` for the `UNIQUE` rule. PostgreSQL builds one for each primary key and `UNIQUE` rule [@pg_indexes].
+:::
+
+## The same query with an index
+
+**Predict:** which scan now? Will the time go up or down?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS plays AS
+SELECT g AS play_id, (g * 7919) % 100000 AS listener_id,
+  1 + g % 47 AS album_id FROM generate_series(1, 200000) AS g;
+CREATE INDEX IF NOT EXISTS listener_idx ON plays (listener_id);
+```
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS OFF)
+SELECT * FROM plays WHERE listener_id = 4242;
+```
+:::
+
+::: {.answer}
+**An index scan, and a far lower time.** The scan's name has **Index** in it.
+:::
+
+## Your turn: an index on sales {.check}
+
+This indexes the wrong column. Index `customer_id`. Then **Check**.
+
+::: {.sql db="records"}
+```sql
+DROP INDEX IF EXISTS sales_customer_idx;
+CREATE INDEX sales_customer_idx ON sales (sale_date);
+SELECT indexdef FROM pg_indexes
+WHERE indexname = 'sales_customer_idx';
+```
+
+```{.sql .solution}
+DROP INDEX IF EXISTS sales_customer_idx;
+CREATE INDEX sales_customer_idx ON sales (customer_id);
+SELECT indexdef FROM pg_indexes
+WHERE indexname = 'sales_customer_idx';
+```
+:::
+
+::: {.answer}
+`ON sales (customer_id)`. The brackets name the sorted column. On 140 rows it helps little.
+:::
+
+## An index costs space and slows writing
+
+Compare the size of the table with the size of its index.
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS plays AS
+SELECT g AS play_id, (g * 7919) % 100000 AS listener_id,
+  1 + g % 47 AS album_id FROM generate_series(1, 200000) AS g;
+CREATE INDEX IF NOT EXISTS listener_idx ON plays (listener_id);
+```
+
+```sql
+SELECT relname, pg_size_pretty(pg_relation_size(oid)) AS size
+FROM pg_class WHERE relname IN ('plays', 'listener_idx');
+```
+:::
+
+::: {.answer}
+**The index is nearly half the table's size**: 3976 kB beside 8704 kB. Each `INSERT`, `UPDATE`, and `DELETE` must also update the index. Index the columns you search by, not every column.
+:::
+
+## A calculation on the column hides it from the index
+
+**Predict first:** `listener_id + 0` equals `listener_id`. Is the index used?
+
+::: {.sql db="records"}
+```{.sql .setup}
+CREATE TABLE IF NOT EXISTS plays AS
+SELECT g AS play_id, (g * 7919) % 100000 AS listener_id,
+  1 + g % 47 AS album_id FROM generate_series(1, 200000) AS g;
+CREATE INDEX IF NOT EXISTS listener_idx ON plays (listener_id);
+```
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS OFF)
+SELECT * FROM plays WHERE listener_id + 0 = 4242;
+```
+:::
+
+::: {.answer}
+**No: Seq Scan again.** The index is sorted by `listener_id`, not by `listener_id + 0`. Put the calculation on the other side: compare the bare column.
+:::
+
+## Statistics are the database's notes about a table
+
+**Predict:** is the **planner**'s (plan chooser's) `rows=` guess right?
+
+::: {.sql db="records"}
+```{.sql .setup}
+DROP TABLE IF EXISTS plays_new;
+CREATE TABLE plays_new AS
+SELECT g AS play_id, 1 + g % 47 AS album_id
+FROM generate_series(1, 200000) AS g;
+```
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS OFF)
+SELECT * FROM plays_new WHERE album_id = 5;
+```
+:::
+
+::: {.answer}
+**No:** `rows=1012`, but the truth is 4256. A new table has no **statistics** (recorded facts).
+:::
+
+## ANALYZE updates the statistics
+
+`ANALYZE table_name;` saves fresh statistics.
+
+::: {.sql db="records"}
+```{.sql .setup}
+DROP TABLE IF EXISTS plays_new;
+CREATE TABLE plays_new AS
+SELECT g AS play_id, 1 + g % 47 AS album_id
+FROM generate_series(1, 200000) AS g;
+```
+
+```sql
+ANALYZE plays_new;
+EXPLAIN (ANALYZE, BUFFERS OFF)
+SELECT * FROM plays_new WHERE album_id = 5;
+```
+:::
+
+::: {.answer}
+**Close now:** about 4000 against 4256. It varies.
+:::
+
+## CREATE STATISTICS tracks how columns relate
+
+By default the planner treats columns as unrelated. `CREATE STATISTICS` records that two are related. An artist's albums tend to share a genre.
+
+::: {.sql db="records"}
+```sql
+CREATE STATISTICS IF NOT EXISTS album_dep (dependencies)
+  ON artist_id, genre FROM albums;
+ANALYZE albums;
+SELECT stxname FROM pg_statistic_ext;
+```
+:::
+
+::: {.answer}
+**`album_dep` is listed.** The planner can now guess better for `WHERE artist_id = ... AND genre = ...` [@pg_stats].
+:::
+
+## Five habits for faster queries
+
+1. **Name the columns you need.** `SELECT *` carries data you throw away.
+2. **Filter with `WHERE`** so the database returns fewer rows.
+3. **Compare the bare column** (`listener_id = 4242`), so an index can be used.
+4. **Add `LIMIT`** while you explore a big table.
+5. **Measure.** Run `EXPLAIN ANALYZE` before and after a change. Check the scan and the time.
+
+::: {.more}
+Tuning means measuring, not guessing. The same query can behave differently on a small table and a big one, and after `ANALYZE`. Times also change from run to run, so compare one run to another by a wide gap, not a small one [@pg_explain].
+:::
+
+## Check your understanding {.check}
+
+`EXPLAIN ANALYZE` shows a **Seq Scan** on a 200,000-row table, and the query is slow. It filters on one column. What is most likely to help?
+
+A.  Create a view over the table.
+B.  Create an index on the column in the `WHERE`.
+C.  Add a generated column.
+D.  Run `ROLLBACK`.
+
+::: {.answer}
+**B.** A view (A) runs the same query, so it is no faster. A generated column (C) and `ROLLBACK` (D) do not change how rows are found.
+:::
+
+## Discuss {.prompt}
+
+[An index makes reading faster and writing slower. For a shop's database, which tables would you index heavily, and which would you leave alone? What would you want to know first?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+1. One thing you learned today.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 12: Code Around the Database.** Who actually types SQL into a production database? Almost nobody. Programs do. How do they send it, and what can run inside the database itself?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+View
+: A query saved under a name and used in `FROM` like a table. It stores no rows.
+
+Materialized view
+: A view that also stores its result rows. It is out of date until refreshed.
+
+Computed column
+: A column calculated from other columns. In PostgreSQL: a generated column.
+
+Index
+: A sorted structure beside a table that lets the database find rows without reading them all.
+
+Plan
+: The steps the database takes to run a query.
+
+EXPLAIN ANALYZE
+: A command that runs a query and prints its plan and its real time.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Seq Scan
+: A plan step that reads every row of a table.
+
+Index Scan
+: A plan step that uses an index to reach only the rows needed.
+
+Statistics
+: Facts about a table, such as row counts, that the planner uses to guess.
+
+ANALYZE
+: The command that refreshes a table's statistics.
+
+Planner
+: The part of the database that chooses a plan.
+
+Query tuning
+: Changing a query or the database so a query runs faster, checked by measuring.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Data:** the record store's albums and artists are real; its customers, prices, stock, sales, and plays are made up.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

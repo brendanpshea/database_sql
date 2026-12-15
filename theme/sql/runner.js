@@ -11,7 +11,10 @@
 // and the filter (filters/codex.lua) turns it into <div class="sql-runner" data-db="movies">
 // holding the starting query, which this script fills in. A second code block marked
 // {.sql .solution} makes it a "your turn" exercise: Check compares the student's result
-// with the solution's (add ordered="true" when the order of rows matters).
+// with the solution's (add ordered="true" when the order of rows matters). A block marked
+// {.sql .setup} is not shown: it runs, every time, just before the student's query, to put
+// in place what the slide needs (a table, a view, a known starting state), so that a slide
+// works whether or not the ones before it were run. Write it so it is safe to run twice.
 //
 // Every runner on a page with the same db shares one database, so a table created on one
 // slide is there on the next. "Reset" rebuilds it from data/<db>/<db>.sql. The engine
@@ -149,6 +152,19 @@
     return node;
   }
 
+  // EXPLAIN returns its plan as rows of text in one column. Show it as text, with the two
+  // things a beginner should look for picked out: the kind of scan, and the time.
+  const isPlan = (table) => table.columns.length === 1 && table.columns[0] === "QUERY PLAN";
+  function renderPlan(table) {
+    const pre = el("pre", "sql-plan");
+    table.rows.forEach((row) => {
+      const line = String(row[0]);
+      const span = el("span", /\bScan\b|Execution Time/.test(line) ? "sql-plan-key" : null, line + "\n");
+      pre.appendChild(span);
+    });
+    return pre;
+  }
+
   function renderTable(table) {
     const wrap = el("div", "sql-table-wrap");
     const t = el("table", "sql-table");
@@ -172,6 +188,7 @@
     const name = box.dataset.db, root = box.dataset.root || "";
     const start = (box.querySelector(".sql-start") || {}).textContent || "";
     const solution = (box.querySelector(".sql-solution") || {}).textContent || "";
+    const setup = (box.querySelector(".sql-setup") || {}).textContent || "";
     box.sqlSolution = solution;            // for tools/check_lecture.js
     const ordered = box.dataset.ordered === "true";
     box.textContent = "";
@@ -182,8 +199,11 @@
     editor.setAttribute("autocapitalize", "off");
     editor.setAttribute("autocomplete", "off");
     editor.setAttribute("aria-label", "SQL query");
-    // One row per line of the query, counting a long line as the rows it wraps to.
-    editor.rows = Math.min(9, Math.max(2, start.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 70)), 0)));
+    // One row per line of the query, counting a long line as the rows it wraps to. The box
+    // grows as the student types more lines, and never shrinks below where it started.
+    const rowsFor = (text) => Math.min(9, Math.max(2, text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 70)), 0)));
+    editor.rows = rowsFor(start);
+    editor.addEventListener("input", () => { editor.rows = Math.max(editor.rows, rowsFor(editor.value)); });
 
     const bar = el("div", "sql-bar");
     const runButton = el("button", "sql-run", "Run");
@@ -221,11 +241,11 @@
     // result table (which scrolls) whatever room is left, so nothing runs off the bottom.
     function fit() {
       const slide = box.closest(".reveal .slides section");
-      const scroller = output.querySelector(".sql-table-wrap, .sql-error");
+      const scroller = output.querySelector(".sql-table-wrap, .sql-plan, .sql-error");
       if (!slide || !scroller || !window.Reveal) return;
       scroller.style.maxHeight = "";
       const over = slide.scrollHeight - window.Reveal.getConfig().height;
-      if (over > 0) scroller.style.maxHeight = Math.max(90, scroller.offsetHeight - over - 4) + "px";
+      if (over > 0) scroller.style.maxHeight = Math.max(56, scroller.offsetHeight - over - 4) + "px";
     }
 
     async function execute(check) {
@@ -239,6 +259,7 @@
       output.textContent = "";
       try {
         const { pg } = await database(name, root);
+        if (setup) await pg.exec(setup);
         let result;
         try {
           result = await run(pg, sql);
@@ -250,13 +271,14 @@
           return;
         }
         if (result.table) {
-          output.appendChild(renderTable(result.table));
+          output.appendChild(isPlan(result.table) ? renderPlan(result.table) : renderTable(result.table));
           const n = result.table.rows.length;
           status.textContent = n > MAX_ROWS ? `${n} rows (showing the first ${MAX_ROWS}).` : `${plural(n, "row")}.`;
         } else {
           status.textContent = statusLine(sql, result.affected);
         }
         if (check) {
+          if (setup) await pg.exec(setup);          // the solution starts from the same state
           const want = (await run(pg, solution)).table;
           const verdict = compareResults(result.table, want, ordered);
           output.prepend(el("p", verdict.ok ? "sql-verdict sql-ok" : "sql-verdict sql-not-yet",

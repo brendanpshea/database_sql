@@ -1,0 +1,575 @@
+---
+title: "Changing Data Safely: INSERT, UPDATE, DELETE, and Transactions"
+subtitle: "Databases and SQL · Lecture 10"
+lecture-id: changing-data
+datasys: ["1.2", "2.2", "3.3"]
+---
+
+## Bell ringer {.prompt}
+
+[The power fails halfway through a bank transfer: the money has left one account but has not reached the other. Where is the money? What should the bank's computer do when it starts up again?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** you built tables and gave them rules: keys, `NOT NULL`, `UNIQUE`, `CHECK`, and `REFERENCES`.
+
+What did the database do when an `INSERT` broke one of those rules?
+
+::: {.answer}
+**It refused, showed an error, and added nothing.** For example, a primary key that already exists is refused. Today's tables already exist, with data in them.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Add, change, and remove** rows with `INSERT`, `UPDATE`, and `DELETE`. [DataSys+ 1.2, 3.3]{.objective}
+2. **Group** changes into a transaction with `BEGIN`, `COMMIT`, and `ROLLBACK`. [DataSys+ 1.2]{.objective}
+3. **Explain** each letter of ACID. [DataSys+ 2.2]{.objective}
+4. **Name** the three problems that isolation levels prevent, and read a two-session timeline. [DataSys+ 3.3]{.objective}
+
+::: {.more}
+Outcome 4 matches the exam's "table isolation levels" item, which CompTIA lists under creating data tables [@comptia2025datasys]. It is taught here because isolation is a property of transactions.
+:::
+
+# Part 1: Changing rows
+
+## SQL has four families of statements
+
+| Family | Short name | Does what | Examples |
+|:--|:--|:--|:--|
+| Data Definition Language | **DDL** | builds and changes tables | `CREATE TABLE`, `DROP TABLE` |
+| Data Manipulation Language | **DML** | adds, changes, removes rows | `INSERT`, `UPDATE`, `DELETE` |
+| Data Query Language | **DQL** | reads rows | `SELECT` |
+| Transaction Control Language | **TCL** | groups changes together | `BEGIN`, `COMMIT`, `ROLLBACK` |
+
+- Today is **DML** first, then **TCL**.
+
+::: {.exam-tip}
+**Exam tip:** `SELECT` is sometimes counted as DML. The exam lists DQL separately, so treat `INSERT`, `UPDATE`, and `DELETE` as DML.
+:::
+
+## INSERT adds a row, and you name the columns
+
+**Predict:** what will `email` hold for the new customer?
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+DELETE FROM customers WHERE customer_id > 30;
+```
+
+```sql
+INSERT INTO customers
+  (customer_id, first_name, last_name, city, joined)
+VALUES (101, 'Ada', 'Lovelace', 'Rochester', '2026-04-10');
+SELECT * FROM customers WHERE customer_id = 101;
+```
+:::
+
+::: {.answer}
+**NULL.** The column was left out, so it is empty. Values match the column list by position. Each box starts from the same data, so you can run it again.
+:::
+
+## One INSERT can add several rows
+
+Put a comma between the groups of values.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+DELETE FROM customers WHERE customer_id > 30;
+```
+
+```sql
+INSERT INTO customers (customer_id, first_name, last_name, city, joined)
+VALUES (104, 'Ida', 'Wells', 'Winona', '2026-04-10'),
+       (105, 'Sam', 'Cooke', 'Winona', '2026-04-10');
+SELECT count(*) FROM customers;
+```
+:::
+
+::: {.answer}
+**32.** The table had 30 customers, and two rows were added.
+:::
+
+## Your turn: add a customer {.check}
+
+Insert customer **107**, **Nora Lindgren**, **Rochester**, joined **2026-04-10**. Press **Check**.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+DELETE FROM customers WHERE customer_id > 30;
+```
+
+```sql
+-- write your INSERT here
+SELECT * FROM customers WHERE customer_id = 107;
+```
+
+```{.sql .solution}
+INSERT INTO customers (customer_id, first_name, last_name, city, joined)
+VALUES (107, 'Nora', 'Lindgren', 'Rochester', '2026-04-10');
+SELECT * FROM customers WHERE customer_id = 107;
+```
+:::
+
+::: {.answer}
+Name the five columns, then give five values in the same order. `email` is left out, so it is NULL.
+:::
+
+## UPDATE changes values in rows that already exist
+
+`SET` says what changes. `WHERE` says which rows.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+UPDATE products SET price = 29.99 WHERE product_id = 55;
+```
+
+```sql
+UPDATE products SET price = 31.99 WHERE product_id = 55;
+SELECT product_id, format, price FROM products
+WHERE product_id = 55;
+```
+:::
+
+::: {.answer}
+**One row, with the price now 31.99.** The rest of the row is untouched. Before the update, the price was 29.99.
+:::
+
+## Run the SELECT first
+
+- Write a `SELECT` with the `WHERE` you plan to use. Read which rows come back.
+- Only then change `SELECT ... FROM` into `UPDATE ... SET` or `DELETE FROM`, with the **same** `WHERE`.
+
+::: {.sql db="records"}
+```sql
+SELECT product_id, format, price FROM products
+WHERE album_id = 1;
+```
+:::
+
+::: {.answer}
+**Two rows: the vinyl and the CD of album 1.** If you meant only one of them, the `WHERE` needs another condition. Better to find that out before the change.
+:::
+
+## Mistake: an UPDATE with no WHERE changes every row
+
+**Predict:** how many products will cost 9.99? (This runs on a copy, so the real table is safe.)
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+DROP TABLE IF EXISTS products_copy;
+CREATE TABLE products_copy AS SELECT * FROM products;
+```
+
+```sql
+UPDATE products_copy SET price = 9.99;
+SELECT count(*) AS products, min(price), max(price)
+FROM products_copy;
+```
+:::
+
+::: {.answer}
+**All 82.** Every price in the copy is now 9.99. `DELETE FROM sale_items;` with no `WHERE` would likewise remove all 268 rows.
+:::
+
+## The database can refuse a DELETE
+
+**Predict:** customer 3 has 8 sales. Can that customer be deleted?
+
+::: {.sql db="records"}
+```sql
+DELETE FROM customers WHERE customer_id = 3;
+```
+:::
+
+::: {.answer}
+**No: a foreign key error.** `sales` points to customer 3. Deleting the customer would leave sales that point at nothing, so the database refuses.
+:::
+
+## Your turn: delete a product that never sold {.check}
+
+Product 42 has never been sold. Delete it, then show how many products remain. Press **Check**.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+CREATE TABLE IF NOT EXISTS products_backup AS SELECT * FROM products;
+INSERT INTO products SELECT * FROM products_backup
+WHERE product_id = 42
+  AND product_id NOT IN (SELECT product_id FROM products);
+```
+
+```sql
+-- write your DELETE here
+SELECT count(*) FROM products;
+```
+
+```{.sql .solution}
+DELETE FROM products WHERE product_id = 42;
+SELECT count(*) FROM products;
+```
+:::
+
+::: {.answer}
+`DELETE FROM products WHERE product_id = 42;` The count drops from 82 to 81.
+:::
+
+## Your turn: lower one price {.check}
+
+Change product **56** to cost **29.99**, then show that product's row. Press **Check**.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+UPDATE products SET price = 34.99 WHERE product_id = 56;
+```
+
+```sql
+-- write your UPDATE here
+SELECT product_id, price FROM products WHERE product_id = 56;
+```
+
+```{.sql .solution}
+UPDATE products SET price = 29.99 WHERE product_id = 56;
+SELECT product_id, price FROM products WHERE product_id = 56;
+```
+:::
+
+::: {.answer}
+`UPDATE products SET price = 29.99 WHERE product_id = 56;` Without the `WHERE`, all 82 prices would change.
+:::
+
+## Discuss {.prompt}
+
+[A clerk typed `DELETE FROM sales;` and pressed Enter. What would you want the database, the shop, or the clerk's habits to have in place beforehand?]{.prompt-question}
+
+# Part 2: Transactions and isolation
+
+## A sale is two changes, so it must be one transaction
+
+| Step | Change | Table |
+|:--|:--|:--|
+| 1 | add a row for the copy sold | `sale_items` |
+| 2 | lower the count on the shelf by 1 | `products.stock` |
+
+A **transaction** is a group of statements the database treats as one unit.
+
+| Statement | Meaning |
+|:--|:--|
+| `BEGIN` | start a transaction |
+| `COMMIT` | make every change in it permanent |
+| `ROLLBACK` | undo every change in it |
+
+- These three are **TCL**. A bank transfer has the same two-step shape.
+
+## Run the sale as one transaction
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+```
+
+```sql
+BEGIN;
+INSERT INTO sale_items (sale_id, product_id, quantity, unit_price)
+VALUES (140, 56, 1, 34.99);
+UPDATE products SET stock = stock - 1 WHERE product_id = 56;
+SELECT product_id, stock FROM products WHERE product_id = 56;
+```
+:::
+
+::: {.answer}
+**Stock is 5, down from 6.** Both changes are made, but the transaction is still open: nothing is permanent.
+:::
+
+## ROLLBACK undoes everything since BEGIN
+
+The transaction from the last slide is still open. **Predict:** what are the stock and the item count after this?
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+BEGIN;
+INSERT INTO sale_items (sale_id, product_id, quantity, unit_price)
+VALUES (140, 56, 1, 34.99);
+UPDATE products SET stock = stock - 1 WHERE product_id = 56;
+```
+
+```sql
+ROLLBACK;
+SELECT (SELECT stock FROM products WHERE product_id = 56) AS stock,
+       (SELECT count(*) FROM sale_items WHERE sale_id = 140) AS items;
+```
+:::
+
+::: {.answer}
+**Stock 6 and 1 item.** Sale 140 had one item before. The new row and the lower stock are both gone.
+:::
+
+## COMMIT makes the changes permanent
+
+This sets stock for product 1 to 4 and commits. It is safe to run twice.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+```
+
+```sql
+BEGIN;
+UPDATE products SET stock = 4 WHERE product_id = 1;
+COMMIT;
+SELECT product_id, stock FROM products WHERE product_id = 1;
+```
+:::
+
+::: {.answer}
+**4.** After `COMMIT`, a `ROLLBACK` can no longer undo the change. It stays until another change replaces it. **Reset database** restores the original 6.
+:::
+
+## Your turn: finish the sale {.check}
+
+Add the missing step so stock drops by 1. Press **Check**.
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+```
+
+```sql
+BEGIN;
+INSERT INTO sale_items (sale_id, product_id, quantity, unit_price)
+VALUES (140, 56, 1, 34.99);
+-- add the missing change here
+SELECT product_id, stock FROM products WHERE product_id = 56;
+```
+
+```{.sql .solution}
+ROLLBACK;
+BEGIN;
+INSERT INTO sale_items (sale_id, product_id, quantity, unit_price)
+VALUES (140, 56, 1, 34.99);
+UPDATE products SET stock = stock - 1 WHERE product_id = 56;
+SELECT product_id, stock FROM products WHERE product_id = 56;
+```
+:::
+
+::: {.answer}
+`UPDATE products SET stock = stock - 1 WHERE product_id = 56;` The stock is 5.
+:::
+
+## When one step fails, the whole transaction is undone
+
+**Predict:** one vinyl *Rumours* is left, and a customer buys two. What happens?
+
+::: {.sql db="records"}
+```{.sql .setup}
+ROLLBACK;
+```
+
+```sql
+BEGIN;
+INSERT INTO sale_items (sale_id, product_id, quantity, unit_price)
+VALUES (140, 55, 2, 29.99);
+UPDATE products SET stock = stock - 2 WHERE product_id = 55;
+```
+:::
+
+::: {.answer}
+**The update fails** the rule `stock >= 0`, and the runner rolls back the insert too.
+:::
+
+## Nothing from the failed sale remains
+
+::: {.sql db="records"}
+```sql
+SELECT (SELECT count(*) FROM sale_items WHERE sale_id = 140) AS items,
+       (SELECT stock FROM products WHERE product_id = 55) AS stock;
+```
+:::
+
+::: {.answer}
+**1 item (the original) and stock 1.** This is **atomicity**: the sale happened completely or not at all.
+:::
+
+## ACID: four promises a transaction makes
+
+| Letter | Property | Promise |
+|:--|:--|:--|
+| **A** | Atomicity | all of it happens, or none of it |
+| **C** | Consistency | the data follows every rule before and after |
+| **I** | Isolation | transactions running together do not disturb each other |
+| **D** | Durability | once committed, it survives a crash |
+
+- Consistency was the `CHECK` rule that refused `stock = -1`. The failed sale was atomicity.
+- Durability: once `COMMIT` returns, a crash cannot undo it. A crash before `COMMIT` discards the transaction. That answers the bell ringer.
+
+::: {.more}
+As general background: databases commonly keep a log of each change on disk before they report a commit as done. After a crash, they read the log.
+:::
+
+## Check your understanding {.check}
+
+A sale's first insert succeeds. The power fails. On restart, the shop finds neither change. Which ACID property is at work?
+
+A.  Atomicity
+B.  Consistency
+C.  Isolation
+D.  Durability
+
+::: {.answer}
+**A.** The sale was not committed, so all of it is undone. D concerns changes that **were** committed. B is about following rules. C is about transactions running at the same time.
+:::
+
+## Problem 1: a dirty read
+
+| Time | Session A | Session B |
+|--:|:--|:--|
+| 1 | `BEGIN;` | |
+| 2 | `UPDATE products SET stock = 0 WHERE product_id = 55;` | |
+| 3 | | `SELECT stock ... WHERE product_id = 55;` sees **0** |
+| 4 | `ROLLBACK;` | |
+
+- B read a change that A never committed. The stock was 1 all along.
+- A **dirty read** is reading uncommitted data.
+
+## Problem 2: a non-repeatable read
+
+| Time | Session A | Session B |
+|--:|:--|:--|
+| 1 | | `BEGIN;` |
+| 2 | | `SELECT price ... WHERE product_id = 55;` sees **29.99** |
+| 3 | `UPDATE products SET price = 31.99 ...; COMMIT;` | |
+| 4 | | `SELECT price ... WHERE product_id = 55;` sees **31.99** |
+
+- B read the same row twice, inside one transaction, and got two answers.
+- A **non-repeatable read** is a row that changes between two reads.
+
+## Problem 3: a phantom read
+
+| Time | Session A | Session B |
+|--:|:--|:--|
+| 1 | | `BEGIN;` |
+| 2 | | `SELECT count(*) FROM sales WHERE sale_date = '2026-04-03';` sees **1** |
+| 3 | `INSERT` a sale dated 2026-04-03; `COMMIT;` | |
+| 4 | | the same `SELECT` sees **2** |
+
+- A **phantom read** is a new row that appears between two reads of the same condition.
+- The difference from problem 2: no existing row changed. A new one arrived.
+
+## Isolation levels trade safety for speed
+
+| Level | Dirty read | Non-repeatable | Phantom |
+|:--|:--|:--|:--|
+| Read uncommitted | possible | possible | possible |
+| Read committed | prevented | possible | possible |
+| Repeatable read | prevented | prevented | possible |
+| Serializable | prevented | prevented | prevented |
+
+- The SQL standard's table [@postgresql_isolation]. PostgreSQL's default:
+
+::: {.sql db="records"}
+```sql
+SHOW transaction_isolation;
+```
+:::
+
+::: {.more}
+PostgreSQL treats read uncommitted as read committed, so dirty reads never happen. Its repeatable read also prevents phantoms. The standard only lists what a level must prevent; a database may prevent more [@postgresql_isolation].
+:::
+
+## Check your understanding {.check}
+
+In one transaction, a session counts the sales on one date and gets 1. It counts again and gets 2, because another session committed a new sale. What is this?
+
+A.  A dirty read
+B.  A non-repeatable read
+C.  A phantom read
+D.  A durability failure
+
+::: {.answer}
+**C.** A new row appeared. In a non-repeatable read (B), an existing row changes. A needs uncommitted data, and D is unrelated.
+:::
+
+## Where transactions came from: Jim Gray {.perspective}
+
+- In 1981, Jim Gray described the **transaction** as a unit of work with atomicity, consistency, and durability [@gray1981].
+- The acronym **ACID**, which adds isolation to those three, is credited to Härder and Reuter's 1983 paper [@haerder1983].
+- Gray received the 1998 Turing Award, computing's highest honour, for his contributions to database and transaction processing research [@acm_turing_gray].
+
+. . .
+
+A bank transfer is the classic example, and so is a sale.
+
+## Exit ticket {.prompt}
+
+1. One thing you learned today.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 11: Views and Indexes.** A query takes four seconds on Monday and four milliseconds on Tuesday. What changed?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+DML
+: Data Manipulation Language: `INSERT`, `UPDATE`, `DELETE`. They change rows.
+
+TCL
+: Transaction Control Language: `BEGIN`, `COMMIT`, `ROLLBACK`.
+
+Transaction
+: A group of statements the database treats as one unit.
+
+COMMIT
+: Makes every change in a transaction permanent.
+
+ROLLBACK
+: Undoes every change since `BEGIN`.
+
+ACID
+: Atomicity, consistency, isolation, durability.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+Atomicity
+: All the changes in a transaction happen, or none do.
+
+Durability
+: A committed change survives a crash.
+
+Isolation level
+: How strongly one transaction is kept from seeing another's changes.
+
+Dirty read
+: Reading a change that has not been committed.
+
+Non-repeatable read
+: Reading a row twice and getting different values.
+
+Phantom read
+: A new row appears between two reads of the same condition.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Record store data:** an invented shop. Albums and artists are real; customers, prices, stock, and sales are made up.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

@@ -31,6 +31,11 @@
 #   - Use the lecture's dataset (outline.yml `dataset`). The movie database is described
 #     in data/movies/README.md, with the properties each lecture can rely on. Check every
 #     query and every number you state against the real data (tests/ shows how).
+#   - A hidden ```{.sql .setup} block inside a runner runs before the student's query
+#     each time. Use it to create what the slide needs, so the slide works on its own
+#     and the visible query stays short. It must be safe to run twice.
+#   - A runner must give the same result when run twice. If a different second result
+#     is the lesson (a repeated INSERT is refused), mark the div rerun="differs".
 #   - Runners on one page share one database, in slide order. A slide that changes data
 #     must still make sense if an earlier slide was skipped; "Reset database" restores it.
 #   - Spell out each acronym the first time, and add it to the glossary. The lecture's

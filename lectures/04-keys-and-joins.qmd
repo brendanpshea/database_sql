@@ -69,7 +69,7 @@ A key can use more than one column. In `credits`, one person can have two jobs o
 
 Lecture 1 added studio 13. Run it again here. It works once.
 
-::: {.sql db="movies"}
+::: {.sql db="movies" rerun="differs"}
 ```sql
 INSERT INTO studios (studio_id, name, founded, headquarters)
 VALUES (13, 'Yellowjacket Films', 2026, 'Rochester, Minnesota');

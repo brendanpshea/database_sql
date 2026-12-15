@@ -76,10 +76,12 @@ function Div(div)
     local function escape(text)
       return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
     end
-    local start, solution = "", nil
+    local start, solution, setup = "", nil, nil
     for _, block in ipairs(div.content) do
       if block.t == "CodeBlock" then
-        if block.classes:includes("solution") then solution = block.text else start = block.text end
+        if block.classes:includes("solution") then solution = block.text
+        elseif block.classes:includes("setup") then setup = block.text
+        else start = block.text end
       end
     end
     if not div.attributes.db then
@@ -94,6 +96,9 @@ function Div(div)
     table.sort(data)
     local html = '<div class="sql-runner"' .. table.concat(data) .. '>'
       .. '<pre class="sql-start">' .. escape(start) .. '</pre>'
+    if setup then
+      html = html .. '<pre class="sql-setup" hidden>' .. escape(setup) .. '</pre>'
+    end
     if solution then
       html = html .. '<pre class="sql-solution" hidden>' .. escape(solution) .. '</pre>'
     end

@@ -1,0 +1,646 @@
+---
+title: "Creating Tables: Data Types, Keys, and Constraints"
+subtitle: "Databases and SQL · Lecture 9"
+lecture-id: creating-tables
+datasys: ["1.2", "3.3"]
+---
+
+## Bell ringer {.prompt}
+
+[In Lecture 1, the database refused a studio founded in the year "banana". What stopped it? Where do you think that rule was written down?]{.prompt-question}
+
+## Where we left off
+
+**Last time:** normalization. We split repeated data into tables, so each fact is stored once.
+
+*Bad Bunny's country was typed on 13 spreadsheet rows, and 3 of them said "United States". Which problem did the split fix?*
+
+::: {.answer}
+**Repetition let copies disagree.** In `artists`, a country is stored once, so there is nothing to disagree with. Today we build those tables for real.
+:::
+
+## Learning outcomes {.outcomes}
+
+By the end of this lecture, you should be able to:
+
+1. **Write** a `CREATE TABLE` statement with a name, columns, and data types. [DataSys+ 1.2, 3.3]{.objective}
+2. **Choose** a data type that fits a value: whole number, exact decimal, text, date, or true/false.
+3. **Add** rules to a table: primary key, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`, and a foreign key. [DataSys+ 3.3]{.objective}
+4. **Predict** the error when an `INSERT` breaks a rule, and **read** it.
+5. **Change** a table with `ALTER TABLE`, and remove one with `DROP TABLE` in the right order. [DataSys+ 3.3]{.objective}
+
+::: {.more}
+Outcome 3 covers the exam's "create data relationships": a foreign key is how one table is tied to another [@comptia2025datasys].
+:::
+
+# Part 1: Defining tables
+
+## DDL is the part of SQL that defines structure
+
+| Subtype | Stands for | Its words | Lecture |
+|:--|:--|:--|:--|
+| **DDL** | Data Definition Language | `CREATE`, `ALTER`, `DROP` | today |
+| **DML** | Data Manipulation Language | `INSERT`, `UPDATE`, `DELETE` | 10 |
+| **DQL** | Data Query Language | `SELECT` | 1 to 6 |
+| **TCL** | Transaction Control Language | `BEGIN`, `COMMIT`, `ROLLBACK` | 10 |
+
+- **DDL** makes, changes, and removes the **tables themselves**. DML works on the rows inside them.
+- Today the database starts **empty**. You build the record shop's tables.
+
+## CREATE TABLE gives a table its name and columns
+
+**Predict first:** the box makes a table. How many rows will it hold? The query at the end lists its columns.
+
+::: {.sql db="empty"}
+```sql
+DROP TABLE IF EXISTS artists CASCADE;
+CREATE TABLE artists (artist_id INTEGER, name TEXT,
+  country TEXT, kind TEXT);
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_name = 'artists' ORDER BY ordinal_position;
+```
+:::
+
+::: {.answer}
+**No rows: the table is new and empty.** The result lists its 4 columns and their types. `information_schema.columns` is the database's own data dictionary.
+:::
+
+::: {.more}
+`DROP TABLE IF EXISTS artists CASCADE;` removes an older copy, so you can run the box again. `IF EXISTS` stops it complaining when there is none. `CASCADE` also removes rules in other tables that depend on it. The last slides explain why that matters.
+:::
+
+## Reading a CREATE TABLE statement
+
+| Part | Meaning |
+|:--|:--|
+| `CREATE TABLE artists` | make a new table named `artists` |
+| `( ... )` | the columns go between the brackets |
+| `artist_id INTEGER` | a column: its name, then its data type |
+| `,` | a comma between columns, but none after the last |
+| `;` | the end of the statement |
+
+- Every column needs a **data type**. The type decides which values the column accepts.
+- Names use lowercase words joined by underscores, as in `artist_id`.
+
+## Whole numbers, exact decimals, and text
+
+| Type | Holds | Example |
+|:--|:--|:--|
+| `INTEGER` | a whole number | `1977` |
+| `NUMERIC(6,2)` | an exact decimal: 6 digits in all, 2 after the point | `39.99` |
+| `TEXT` | text of any length | `'Rumours'` |
+| `VARCHAR(30)` | text of at most 30 characters | `'Rock'` |
+
+- Text goes in single quotes. Numbers don't.
+- `TEXT` and `VARCHAR(n)` act the same here. `VARCHAR(n)` adds a length limit.
+
+::: {.more}
+In PostgreSQL, `TEXT` is not slower than `VARCHAR(n)`; the only difference is the limit [@postgresql_datatypes]. Other systems differ, so the exam may show `VARCHAR`.
+:::
+
+## Money needs an exact type, not a float
+
+A **float** stores a close **approximation** of a decimal. **Predict:** what is 0.1 + 0.2 in each type?
+
+::: {.sql db="empty"}
+```sql
+SELECT CAST(0.1 AS FLOAT) + CAST(0.2 AS FLOAT) AS float_sum,
+  CAST(0.1 AS NUMERIC) + CAST(0.2 AS NUMERIC) AS numeric_sum;
+```
+:::
+
+::: {.answer}
+**The float gives `0.30000000000000004`; `NUMERIC` gives `0.3`.** Add thousands of prices as floats and cents drift. Use `NUMERIC(6,2)` for prices.
+:::
+
+::: {.more}
+`CAST(x AS type)` converts a value to a type. Floats store numbers in binary, and a decimal like 0.1 has no exact binary form [@postgresql_datatypes].
+:::
+
+## Dates, times, and true/false have their own types
+
+| Type | Holds | Example |
+|:--|:--|:--|
+| `DATE` | a calendar day | `'2025-03-06'` |
+| `TIMESTAMP` | a day and a time | `'2025-03-06 14:30:00'` |
+| `BOOLEAN` | true or false | `TRUE` |
+
+- Dates are written year, month, day.
+- A `DATE` column refuses days that don't exist, such as `'2025-02-30'`. A text column would accept them.
+- A `BOOLEAN` is for yes or no facts, like "is the artist still active?"
+
+## Two terms the exam names: BLOB and ASCII
+
+A **BLOB** (binary large object) is a column of raw bytes: an image or a sound file. PostgreSQL calls its type `BYTEA`. **ASCII** (American Standard Code for Information Interchange) gives 128 characters a number.
+
+::: {.sql db="empty"}
+```sql
+SELECT ASCII('A') AS a, ASCII('é') AS e_acute,
+  LENGTH('Beyoncé') AS letters;
+```
+:::
+
+::: {.answer}
+**65, 233, and 7.** `A` is code 65. `é` is 233, past ASCII's 128, but PostgreSQL text holds it. The shop keeps cover images as files and stores only their names.
+:::
+
+## Your turn: the customers table {.check}
+
+Add a `joined` column that holds a **date**, last. Then **Check**.
+
+::: {.sql db="empty"}
+```sql
+DROP TABLE IF EXISTS customers CASCADE;
+CREATE TABLE customers (customer_id INTEGER, first_name TEXT,
+  last_name TEXT, email TEXT, city TEXT);
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_name = 'customers' ORDER BY ordinal_position;
+```
+
+```{.sql .solution}
+DROP TABLE IF EXISTS customers CASCADE;
+CREATE TABLE customers (customer_id INTEGER, first_name TEXT,
+  last_name TEXT, email TEXT, city TEXT, joined DATE);
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_name = 'customers' ORDER BY ordinal_position;
+```
+:::
+
+::: {.answer}
+Add `, joined DATE` after `city TEXT`: 6 columns, `joined` is a `date`.
+:::
+
+## Check your understanding {.check}
+
+Which column definition best fits a price such as 24.99?
+
+A.  `price DOUBLE PRECISION`
+B.  `price NUMERIC(6,2)`
+C.  `price TEXT`
+D.  `price BOOLEAN`
+
+::: {.answer}
+**B.** `NUMERIC(6,2)` is exact and holds two decimals. A is a float, which drifts. C accepts `'banana'` and can't be added up. D holds only true or false.
+:::
+
+## Discuss {.prompt}
+
+[Should a phone number be an INTEGER or TEXT? What about a ZIP code? Think of one number you can add up and one you can't.]{.prompt-question}
+
+# Part 2: Constraints
+
+## A constraint is a rule the table enforces
+
+| Constraint | The rule | In the shop |
+|:--|:--|:--|
+| `PRIMARY KEY` | a value on every row, never repeated | `artist_id` |
+| `NOT NULL` | no NULL allowed | `country` |
+| `UNIQUE` | no two rows share a value | artist `name` |
+| `CHECK` | a condition must be true | `price > 0` |
+| `DEFAULT` | the value used if none is given | `stock` is 0 |
+| `REFERENCES` | the value must exist in another table | `albums.artist_id` |
+
+- A **constraint** is a rule written into the table. The database checks it on every change. This is what refused "banana".
+
+## Build artists with its rules
+
+::: {.sql db="empty"}
+```sql
+DROP TABLE IF EXISTS artists CASCADE;
+CREATE TABLE artists (artist_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE, country TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('solo', 'group')));
+INSERT INTO artists VALUES (8, 'Adele', 'United Kingdom', 'solo');
+SELECT * FROM artists;
+```
+:::
+
+- Each rule follows the type in its column definition.
+- `INSERT ... VALUES` adds one row. Lecture 10 covers it fully.
+
+## Break the primary key
+
+This tries to add a second artist with `artist_id` 8. **Predict:** what happens?
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+INSERT INTO artists VALUES (8, 'Adele', 'United Kingdom', 'solo');
+```
+
+```sql
+INSERT INTO artists VALUES (8, 'Prince', 'United States', 'solo');
+```
+:::
+
+::: {.answer}
+**An error: `duplicate key value violates unique constraint "artists_pkey"`.** Prince is not added. A primary key is never repeated, so each row can be found.
+:::
+
+## Break NOT NULL
+
+**Predict:** this artist has no country.
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+```
+
+```sql
+INSERT INTO artists VALUES (21, 'Prince', NULL, 'solo');
+```
+:::
+
+::: {.answer}
+**An error: `null value in column "country" ... violates not-null constraint`.** The message names the column. Leaving a value out is not the same as an empty text.
+:::
+
+## Break CHECK
+
+**Predict:** `kind` must be `'solo'` or `'group'`. This row says `'band'`.
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+```
+
+```sql
+INSERT INTO artists VALUES (21, 'Prince', 'United States', 'band');
+```
+:::
+
+::: {.answer}
+**An error: `violates check constraint "artists_kind_check"`.** The condition in `CHECK` was false, so the row is refused. This is the shop's answer to "banana".
+:::
+
+## Your turn: fix the second row so both are stored {.check}
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+INSERT INTO artists VALUES (8, 'Adele', 'United Kingdom', 'solo');
+```
+
+```sql
+INSERT INTO artists VALUES (9, 'Adele', 'United Kingdom', 'solo');
+SELECT count(*) AS artists_stored FROM artists;
+```
+
+```{.sql .solution}
+INSERT INTO artists VALUES (9, 'Prince', 'United States', 'solo')
+ON CONFLICT DO NOTHING;
+SELECT count(*) AS artists_stored FROM artists;
+```
+:::
+
+::: {.answer}
+Use a different artist, such as `'Prince'`. Then **Check**.
+:::
+
+## ALTER TABLE ADD COLUMN adds a column later
+
+**Predict:** what will the new column hold for Adele's existing row?
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+INSERT INTO artists VALUES (8, 'Adele', 'United Kingdom', 'solo');
+```
+
+```sql
+ALTER TABLE artists ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE;
+SELECT * FROM artists;
+```
+:::
+
+::: {.answer}
+**`true`.** Every existing row needs a value, and `DEFAULT TRUE` supplies it.
+:::
+
+## Your turn: add an INTEGER column, formed_year {.check}
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+INSERT INTO artists VALUES (8, 'Adele', 'United Kingdom', 'solo');
+```
+
+```sql
+SELECT * FROM artists;
+```
+
+```{.sql .solution}
+ALTER TABLE artists ADD COLUMN IF NOT EXISTS formed_year INTEGER;
+SELECT * FROM artists;
+```
+:::
+
+::: {.answer}
+`ALTER TABLE artists ADD COLUMN formed_year INTEGER;` Place it before the `SELECT`. Adele's value is NULL: no default.
+:::
+
+## REFERENCES ties a column to another table
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+```
+
+```sql
+CREATE TABLE albums (
+  album_id     INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  artist_id    INTEGER NOT NULL REFERENCES artists (artist_id),
+  release_year INTEGER NOT NULL
+    CHECK (release_year BETWEEN 1900 AND 2100),
+  genre        TEXT NOT NULL
+);
+```
+:::
+
+- `REFERENCES artists (artist_id)` makes `albums.artist_id` a **foreign key**: each value must exist in `artists`.
+
+## Break the foreign key
+
+**Predict:** `artists` has no artist 99. What happens to this album?
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+CREATE TABLE albums (
+  album_id     INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  artist_id    INTEGER NOT NULL REFERENCES artists (artist_id),
+  release_year INTEGER NOT NULL
+    CHECK (release_year BETWEEN 1900 AND 2100),
+  genre        TEXT NOT NULL
+);
+```
+
+```sql
+INSERT INTO albums VALUES (1, 'Red', 99, 2012, 'Pop');
+```
+:::
+
+::: {.answer}
+**An error: `violates foreign key constraint "albums_artist_id_fkey"`.** No album can point at an artist that doesn't exist. That is why `artists` had to be created first.
+:::
+
+## products adds exact money and a default
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+CREATE TABLE albums (
+  album_id     INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  artist_id    INTEGER NOT NULL REFERENCES artists (artist_id),
+  release_year INTEGER NOT NULL
+    CHECK (release_year BETWEEN 1900 AND 2100),
+  genre        TEXT NOT NULL
+);
+```
+
+```sql
+CREATE TABLE products (
+  product_id INTEGER PRIMARY KEY,
+  album_id   INTEGER NOT NULL REFERENCES albums (album_id),
+  format     TEXT NOT NULL
+    CHECK (format IN ('vinyl', 'CD', 'cassette')),
+  price      NUMERIC(6,2) NOT NULL CHECK (price > 0),
+  stock      INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  UNIQUE (album_id, format)
+);
+```
+:::
+
+- `UNIQUE (album_id, format)` covers two columns together: one vinyl row, one CD row, per album.
+
+## DROP TABLE removes a table, and order matters
+
+**Predict:** `albums` points at `artists`. What happens if we drop `artists`?
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+CREATE TABLE albums (
+  album_id     INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  artist_id    INTEGER NOT NULL REFERENCES artists (artist_id),
+  release_year INTEGER NOT NULL
+    CHECK (release_year BETWEEN 1900 AND 2100),
+  genre        TEXT NOT NULL
+);
+```
+
+```sql
+DROP TABLE artists;
+```
+:::
+
+::: {.answer}
+**An error: `cannot drop table artists because other objects depend on it`.** Albums rows depend on artists. Drop the child tables first, or use `CASCADE`, which also removes the rule that depends on it.
+:::
+
+## Drop the child tables first
+
+::: {.sql db="empty"}
+```{.sql .setup}
+DROP TABLE IF EXISTS customers, products, albums, artists CASCADE;
+CREATE TABLE artists (
+  artist_id INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  country   TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('solo', 'group'))
+);
+CREATE TABLE albums (
+  album_id     INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  artist_id    INTEGER NOT NULL REFERENCES artists (artist_id),
+  release_year INTEGER NOT NULL
+    CHECK (release_year BETWEEN 1900 AND 2100),
+  genre        TEXT NOT NULL
+);
+CREATE TABLE products (
+  product_id INTEGER PRIMARY KEY,
+  album_id   INTEGER NOT NULL REFERENCES albums (album_id),
+  format     TEXT NOT NULL
+    CHECK (format IN ('vinyl', 'CD', 'cassette')),
+  price      NUMERIC(6,2) NOT NULL CHECK (price > 0),
+  stock      INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  UNIQUE (album_id, format)
+);
+```
+
+```sql
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS albums;
+DROP TABLE IF EXISTS artists;
+SELECT count(*) AS tables_left FROM information_schema.tables
+WHERE table_schema = 'public';
+```
+:::
+
+- Create parents first, drop children first.
+- `DROP TABLE` deletes the table **and all its rows**. There is no undo.
+
+## Check your understanding {.check}
+
+A shop wants no product to have a negative `stock`. Which constraint does this?
+
+A.  `NOT NULL`
+B.  `UNIQUE`
+C.  `CHECK (stock >= 0)`
+D.  `DEFAULT 0`
+
+::: {.answer}
+**C.** `CHECK` tests a condition on every row. `NOT NULL` (A) only forbids a missing value, and `-5` is not missing. `DEFAULT 0` (D) fills in a value only when none is given.
+:::
+
+## A schema assumes who its users are {.perspective}
+
+- Our `customers` table has `first_name TEXT NOT NULL` and `last_name TEXT NOT NULL`. A person with one name can't be stored.
+- A 2010 essay by Patrick McKenzie lists assumptions programmers make about names, such as that everyone has exactly one full name and that it never changes [@mckenzie2010names].
+- W3C guidance notes that "first name" and "last name" can confuse people from cultures where the family name comes first [@ishida2011names].
+- A `CHECK` with two allowed genders, or one address column, decides who counts.
+
+::: {.more}
+Rules are choices. Every `NOT NULL` and `CHECK` says some people don't fit. The shop's `kind` check is harmless; a rule about a person's name or gender is not. The W3C article describes how personal names differ around the world and what that means for forms and databases [@ishida2011names].
+:::
+
+## Discuss {.prompt}
+
+[Which columns in a table about people could you make optional, or free text, so the database never says "you don't fit"? What do you lose by doing that?]{.prompt-question}
+
+## Exit ticket {.prompt}
+
+1. One rule you can now add to a table, and the error you'd see if it were broken.
+2. One thing that's still muddy.
+
+## Coming up next
+
+**Lecture 10: Changing Data Safely.** The tables exist and have rules. How do you add, change, and delete rows without breaking them? What if the power fails halfway through?
+
+# Review
+
+## Glossary {.glossary-slide}
+
+::: {.glossary}
+DDL
+: Data Definition Language: `CREATE`, `ALTER`, and `DROP`, which define tables.
+
+Data type
+: The kind of value a column holds, such as `INTEGER`.
+
+NUMERIC
+: An exact decimal type. Use it for money.
+
+BLOB
+: Binary large object: raw bytes, such as an image.
+
+ASCII
+: American Standard Code for Information Interchange: numbers for 128 characters.
+
+Constraint
+: A rule a table enforces on every change.
+
+PRIMARY KEY
+: A column that has a value on every row, never repeated.
+:::
+
+## Glossary (continued) {.glossary-slide}
+
+::: {.glossary}
+NOT NULL
+: Forbids a missing value.
+
+UNIQUE
+: Forbids two rows with the same value.
+
+CHECK
+: Requires a condition to be true.
+
+DEFAULT
+: The value used when none is given.
+
+REFERENCES
+: Makes a foreign key: the value must exist in another table.
+
+ALTER TABLE
+: Changes a table, for example by adding a column.
+
+DROP TABLE
+: Removes a table and all its rows.
+:::
+
+## References {.scrollable .smaller}
+
+::: {#refs}
+:::
+
+## Credits {.smaller}
+
+- **Record shop data:** the albums and artists are real; the shop, its customers, prices, and sales are invented for this course.
+- **Database engine:** PGlite, a build of PostgreSQL that runs in the browser.
+
+These materials are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

@@ -97,3 +97,19 @@
 .sql-runner .sql-verdict { margin: 0 0 0.3em; font-weight: 700; }
 .sql-runner .sql-ok { color: var(--sql-ok); }
 .sql-runner .sql-not-yet { color: var(--sql-close); }
+
+.sql-runner .sql-plan {
+  margin: 0;
+  padding: 0.4em 0.7em;
+  max-height: 11.5em;
+  overflow: auto;
+  border: 1px solid var(--sql-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sql-muted);
+  font-family: "Atkinson Hyperlegible Mono", Consolas, monospace;
+  font-size: 0.8em;
+  line-height: 1.35;
+  white-space: pre;
+}
+.sql-runner .sql-plan .sql-plan-key { color: var(--sql-ink); font-weight: 700; }
