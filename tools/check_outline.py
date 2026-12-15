@@ -93,6 +93,8 @@ class Lecture:
     acronyms: list[str]
     perspectives: dict[str, str]        # kind (history, ethics, ...) -> topic
     career: dict | None
+    lab: str = ""
+    dataset: str = ""
     leaves: dict[str, set[str]] = field(default_factory=dict)   # field -> leaf ids
 
     @property
@@ -128,6 +130,7 @@ class Course:
         self.tolerance = float(checks.get("balance_tolerance", 3))
         self.perspective_kinds = checks.get("perspective_kinds", ["history", "philosophy", "ethics"])
         self.require_perspectives = str(checks.get("require_perspectives", "true")).lower() == "true"
+        self.careers = str(checks.get("careers", "true")).lower() == "true"
         self.units = {u["id"]: u["title"] for u in outline["units"]}
         self.lectures = [self._load_lecture(n, data)
                          for n, data in enumerate(outline["lectures"], 1)]
@@ -170,6 +173,8 @@ class Course:
             acronyms=data.get("acronyms", []),
             perspectives=data.get("perspectives", {}),
             career=data.get("career"),
+            lab=data.get("lab", ""),
+            dataset=data.get("dataset", ""),
         )
 
     def owners_of(self, item):
@@ -421,6 +426,8 @@ def check_balance(c, r):
 
 
 def check_careers(c, r):
+    if not c.careers:
+        return
     by_title = defaultdict(list)
     for lec in c.lectures:
         if lec.career:
@@ -501,7 +508,8 @@ def write_report(c, r, path):
             w("\n".join(f"- {m}" for m in messages) + "\n")
 
     w("## Lectures\n")
-    w("| # | Lecture | Teaches | Items | Career spotlight |")
+    last = "Career spotlight" if c.careers else "Lab"
+    w(f"| # | Lecture | Teaches | Items | {last} |")
     w("|---|---|---|--:|---|")
     unit = None
     for lec in c.lectures:
@@ -509,7 +517,7 @@ def write_report(c, r, path):
             unit = lec.unit
             w(f"| | **{c.units.get(unit, unit)}** | | | |")
         teaches = objective_summary(c, lec.leaves["primary"]) or ("*review*" if lec.is_review else "*supporting skill*")
-        career = lec.career.get("title", "") if lec.career else ""
+        career = (lec.career.get("title", "") if lec.career else "") if c.careers else lec.lab
         w(f"| {lec.code} | {lec.title} | {teaches} | {len(lec.leaves['primary'])} | {career} |")
     w("")
 
@@ -567,6 +575,10 @@ def write_report(c, r, path):
                 else "not yet verified"
             w(f"- **Career spotlight:** {lec.career.get('title', '')} "
               f"({lec.career.get('source', 'no source')}; {verified})")
+        if lec.dataset:
+            w(f"- **Dataset:** {lec.dataset}")
+        if lec.lab:
+            w(f"- **Lab:** {lec.lab}")
         if lec.notes:
             w(f"- **Notes:** {lec.notes}")
         w("")

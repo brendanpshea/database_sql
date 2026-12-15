@@ -10,6 +10,9 @@
 #   reinforces    Revisited or applied here. Must already be taught in an earlier lecture.
 #   previews      Mentioned deliberately before the lecture that teaches it.
 #   acronyms      Acronyms from acronyms.yml that this lecture defines (each exactly once).
+#   perspectives  History and ethics segments, keyed by kind. Each is a hook for a short
+#                 story or discussion; check names, dates, and figures against sources
+#                 when the lecture is written.
 #   dataset       The example database the lecture's live SQL runs against.
 #   lab           The hands-on activity (a SQL runner task or a purpose-built widget).
 #   kind          "review" for lectures that teach nothing new; "support" for lectures
@@ -25,7 +28,8 @@ checks:
   max_primary_items: 30       # warn when a lecture owns more objective items than this
   balance_tolerance: 3        # percentage points; see the balance table in the report
   perspective_kinds: [history, ethics]
-  require_perspectives: false # not decided for this course; set true to require one per lecture
+  require_perspectives: false # some lectures have a history or ethics segment, not all
+  careers: false              # no career spotlights in this course
 
 units:
   - id: querying
@@ -50,6 +54,8 @@ lectures:
     primary: [1.2/crud]
     previews: [1.1/relational-vs-nonrelational, 1.2/subtypes/dql]
     acronyms: [DB, DBMS, RDBMS, SQL, CRUD, GUI]
+    perspectives:
+      history: "Before databases: Herman Hollerith's punched cards and the 1890 U.S. census."
     dataset: movies
     lab: "Run, then change, a SELECT on one small table."
     notes: >
@@ -64,6 +70,8 @@ lectures:
     reinforces: [1.2/crud]
     previews: [1.2/subtypes/dql]
     acronyms: [DQL, ANSI, MySQL, SSMS]
+    perspectives:
+      history: "Edgar Codd's 1970 relational model, and how IBM's SEQUEL became SQL."
     dataset: movies
     lab: "Predict the result, then run it: WHERE with AND, OR, NOT, IN, BETWEEN, LIKE."
 
@@ -73,6 +81,8 @@ lectures:
     question: "How many movies came out each year, and what happens to the ones with no year?"
     kind: support
     reinforces: [1.2/set-based]
+    perspectives:
+      ethics: "What a count hides: who ends up in the NULLs and the 'other' group, and who decides the categories?"
     dataset: movies
     lab: "GROUP BY widget: watch rows fall into groups, then collapse to one row each."
     notes: Owns no exam bullet of its own; it is needed before joins and for DQL as a whole.
@@ -134,6 +144,8 @@ lectures:
               3.3/management/relationships]
     reinforces: [2.2/schema/physical, 3.3/normalization]
     acronyms: [DDL, BLOB, ASCII]
+    perspectives:
+      ethics: "What a schema assumes about people: one first name and one last name, two genders, one address."
     dataset: record-store
     lab: "CREATE TABLE, then try to break each constraint."
 
@@ -145,6 +157,8 @@ lectures:
               3.3/management/tables, 2.2/consistency/acid]
     reinforces: [1.2/crud, 1.2/subtypes/ddl]
     acronyms: [DML, TCL, ACID]
+    perspectives:
+      history: "Jim Gray and the idea of a transaction: why a bank transfer must be all or nothing."
     dataset: record-store
     lab: "BEGIN, change rows, ROLLBACK. Then a two-session widget for isolation levels."
     notes: >
@@ -178,6 +192,8 @@ lectures:
     primary: [1.1, 2.2/consistency/base, 2.2/oltp-olap]
     reinforces: [2.2/consistency/acid]
     acronyms: [NoSQL, BASE, OLTP, OLAP, JSON]
+    perspectives:
+      history: "Why big websites outgrew one relational server in the 2000s: Google's Bigtable and Amazon's Dynamo."
     lab: "The same data as a table, a document, a key-value pair, and a graph."
 
   # --- Running a database ------------------------------------------------------------
@@ -225,6 +241,8 @@ lectures:
     question: "Should the intern's account be able to delete the customers table?"
     primary: [4.3]
     acronyms: [DCL, ACL, DAC, MAC, ABAC, 2FA, MFA, SSO, SPN, IAM, LDAP, SSL, TLS]
+    perspectives:
+      ethics: "Curiosity as a breach: hospital staff who looked up celebrity patients' records."
     lab: "Roles widget: grant and revoke privileges, then try queries as each role."
 
   - id: protecting-data
@@ -234,6 +252,8 @@ lectures:
     primary: [4.1]
     reinforces: [3.3/management/views, 4.3/ssl-certificates]
     acronyms: [AES, TDE, BYOK, KYOK, CMK, DEK, KEK, KMS, HSM]
+    perspectives:
+      ethics: "'Anonymous' data that wasn't: the AOL search logs and the Netflix Prize data set."
     lab: "Build a masked view of a patients table; find the passwords stored in plain text."
 
   - id: attacks-and-defenses
@@ -243,6 +263,8 @@ lectures:
     primary: [4.4]
     reinforces: [2.3/networking/client-server/firewall, 3.2/patching, 4.1/code-auditing/sql]
     acronyms: [ZTA, DoS]
+    perspectives:
+      history: "SQL injection has been public since 1998 and still works: a well-documented breach as the case."
     lab: "SQL injection: break a practice login form, then fix it with a parameterized query."
 
   - id: governance
@@ -252,6 +274,8 @@ lectures:
     primary: [4.2]
     reinforces: [4.1/protection]
     acronyms: [DLP, PII, PHI, PCI DSS, GDPR]
+    perspectives:
+      ethics: "Who owns data about you? The right to be forgotten, and what a company may keep."
     lab: "Classify the columns of a table: public, internal, PII, PHI, card data."
 
   # --- When things go wrong ----------------------------------------------------------
@@ -261,6 +285,8 @@ lectures:
     question: "Someone ran DELETE without a WHERE at 2 p.m. Last night's backup exists. Now what?"
     primary: [5.1]
     reinforces: [3.1/alerts/backup, 1.2/subtypes/dml]
+    perspectives:
+      history: "The backups that didn't restore: Toy Story 2 (1998) and GitLab (2017)."
     lab: "Dump a database, damage it, restore it, and check the hash. Then a full/incremental/differential planner."
 
   - id: disaster-recovery
@@ -270,6 +296,8 @@ lectures:
     primary: [5.2, 5.3]
     reinforces: [5.1, 2.3/networking/client-server/multizone, 1.2/subtypes/tcl]
     acronyms: [DR, COOP, SSP, SDD, RPO, RTO, HA, MZR]
+    perspectives:
+      history: "The 2021 OVHcloud data center fire, and the customers whose backups were in the same building."
     lab: "RPO/RTO calculator: pick a backup schedule and a failure time; see what is lost."
 
   # --- Moving data in and out ---------------------------------------------------------
@@ -281,6 +309,8 @@ lectures:
     reinforces: [1.1/data-types, 1.1/nosql/document, 4.2/pii-phi]
     acronyms: [ETL, ELT, ODBC, JDBC, FTP, SFTP, MFT, NFS, SSH, RPC, SOAP, REST, API, XML, CSV,
                CDC, DLK]
+    perspectives:
+      ethics: "Is it yours because it is public? Web scraping, Clearview AI, and hiQ v. LinkedIn."
     dataset: clinic-files
     lab: "Load a CSV and a JSON file into tables; clean them with SQL."
 
@@ -291,5 +321,7 @@ lectures:
     primary: [6.2, 6.3]
     reinforces: [6.1/formats, 4.1/encryption/at-rest]
     acronyms: [ML, LLM, RAG, RPA, MCP]
+    perspectives:
+      ethics: "When an AI writes the query: who is responsible for a confident wrong answer?"
     dataset: clinic-files
     lab: "Five broken imports: wrong encoding, schema mismatch, bad date format, timeout, missing permission."
