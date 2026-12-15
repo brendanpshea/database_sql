@@ -1,0 +1,158 @@
+# The course's movie list: which movies, which studio released each one in U.S. theaters
+# (or on its own streaming service), which lead actors we list, and which genres.
+# Everything else (dates, runtimes, money, ratings, directors, birth years) comes from
+# Wikidata; see build.py. Format per movie:
+#   Title | year | studio | genres | lead actors [| Wikidata id, when the title alone doesn't find it]
+studios:
+  # name | founded | headquarters        (founding years and cities: check when used in a lecture)
+  - Walt Disney Studios | 1923 | Burbank, California
+  - Warner Bros. | 1923 | Burbank, California
+  - Universal Pictures | 1912 | Universal City, California
+  - Sony Pictures | 1987 | Culver City, California
+  - Paramount Pictures | 1912 | Los Angeles, California
+  - Lionsgate | 1997 | Santa Monica, California
+  - A24 | 2012 | New York City
+  - Neon | 2017 | New York City
+  - Netflix | 1997 | Los Gatos, California
+  - Apple Original Films | 2019 | Cupertino, California
+  - Amazon MGM Studios | 2010 | Culver City, California
+  - Focus Features | 2002 | Universal City, California      # deliberately has no movies in the list
+movies:
+  - The Lion King | 1994 | Walt Disney Studios | Animation, Family, Musical | Matthew Broderick, James Earl Jones, Jeremy Irons
+  - Top Gun | 1986 | Paramount Pictures | Action, Drama | Tom Cruise, Val Kilmer
+  - Mean Girls | 2004 | Paramount Pictures | Comedy | Lindsay Lohan, Rachel McAdams, Tina Fey
+  - "Mad Max: Fury Road | 2015 | Warner Bros. | Action, Science Fiction | Tom Hardy, Charlize Theron"
+  - Inside Out | 2015 | Walt Disney Studios | Animation, Family, Comedy | Amy Poehler, Phyllis Smith
+  - "Star Wars: The Force Awakens | 2015 | Walt Disney Studios | Science Fiction, Action | Daisy Ridley, John Boyega, Adam Driver, Oscar Isaac | Q6074"
+  - Creed | 2015 | Warner Bros. | Drama | Michael B. Jordan, Sylvester Stallone, Tessa Thompson
+  - Ex Machina | 2014 | A24 | Science Fiction, Thriller | Alicia Vikander, Oscar Isaac, Domhnall Gleeson
+  - Moonlight | 2016 | A24 | Drama | Mahershala Ali, Trevante Rhodes, Naomie Harris
+  - La La Land | 2016 | Lionsgate | Musical, Romance, Drama | Emma Stone, Ryan Gosling | Q20856802
+  - Arrival | 2016 | Paramount Pictures | Science Fiction, Drama | Amy Adams, Jeremy Renner
+  - Zootopia | 2016 | Walt Disney Studios | Animation, Family, Comedy | Ginnifer Goodwin, Jason Bateman
+  - Rogue One | 2016 | Walt Disney Studios | Science Fiction, Action | Felicity Jones, Diego Luna
+  - Moana | 2016 | Walt Disney Studios | Animation, Family, Musical | Auliʻi Cravalho, Dwayne Johnson
+  - Get Out | 2017 | Universal Pictures | Horror, Thriller | Daniel Kaluuya, Allison Williams
+  - Lady Bird | 2017 | A24 | Comedy, Drama | Saoirse Ronan, Laurie Metcalf, Timothée Chalamet
+  - Coco | 2017 | Walt Disney Studios | Animation, Family, Musical | Anthony Gonzalez, Gael García Bernal
+  - Wonder Woman | 2017 | Warner Bros. | Action, Fantasy | Gal Gadot, Chris Pine
+  - Blade Runner 2049 | 2017 | Warner Bros. | Science Fiction, Thriller | Ryan Gosling, Harrison Ford, Ana de Armas
+  - "Star Wars: The Last Jedi | 2017 | Walt Disney Studios | Science Fiction, Action | Daisy Ridley, Adam Driver, John Boyega, Oscar Isaac | Q18486021"
+  - Dunkirk | 2017 | Warner Bros. | War, Drama | Fionn Whitehead, Tom Hardy, Cillian Murphy
+  - Black Panther | 2018 | Walt Disney Studios | Action, Science Fiction | Chadwick Boseman, Michael B. Jordan, Lupita Nyong'o, Letitia Wright, Daniel Kaluuya
+  - "Spider-Man: Into the Spider-Verse | 2018 | Sony Pictures | Animation, Action | Shameik Moore, Hailee Steinfeld, Mahershala Ali"
+  - A Star Is Born | 2018 | Warner Bros. | Musical, Romance, Drama | Lady Gaga, Bradley Cooper
+  - Crazy Rich Asians | 2018 | Warner Bros. | Comedy, Romance | Constance Wu, Henry Golding, Michelle Yeoh, Awkwafina
+  - Roma | 2018 | Netflix | Drama | Yalitza Aparicio
+  - A Quiet Place | 2018 | Paramount Pictures | Horror, Thriller | Emily Blunt, John Krasinski
+  - "Avengers: Infinity War | 2018 | Walt Disney Studios | Action, Science Fiction | Robert Downey Jr., Chris Hemsworth, Chadwick Boseman, Zoe Saldaña, Josh Brolin"
+  - Parasite | 2019 | Neon | Thriller, Drama, Comedy | Song Kang-ho, Choi Woo-shik
+  - "Avengers: Endgame | 2019 | Walt Disney Studios | Action, Science Fiction | Robert Downey Jr., Chris Evans, Scarlett Johansson, Chris Hemsworth, Josh Brolin"
+  - Joker | 2019 | Warner Bros. | Thriller, Drama | Joaquin Phoenix, Robert De Niro
+  - Knives Out | 2019 | Lionsgate | Mystery, Comedy | Daniel Craig, Ana de Armas, Chris Evans
+  - Little Women | 2019 | Sony Pictures | Drama, Romance | Saoirse Ronan, Florence Pugh, Emma Watson, Timothée Chalamet, Laura Dern
+  - Us | 2019 | Universal Pictures | Horror, Thriller | Lupita Nyong'o, Winston Duke
+  - The Irishman | 2019 | Netflix | Drama | Robert De Niro, Al Pacino, Joe Pesci
+  - The Lion King | 2019 | Walt Disney Studios | Family, Musical | Donald Glover, Beyoncé, James Earl Jones
+  - Frozen II | 2019 | Walt Disney Studios | Animation, Family, Musical | Idina Menzel, Kristen Bell | Q24733929
+  - "1917 | 2019 | Universal Pictures | War, Drama | George MacKay, Dean-Charles Chapman"
+  - Soul | 2020 | Walt Disney Studios | Animation, Family, Comedy | Jamie Foxx, Tina Fey
+  - Tenet | 2020 | Warner Bros. | Science Fiction, Action, Thriller | John David Washington, Robert Pattinson
+  - Dune | 2021 | Warner Bros. | Science Fiction | Timothée Chalamet, Zendaya, Rebecca Ferguson, Oscar Isaac, Josh Brolin
+  - "Spider-Man: No Way Home | 2021 | Sony Pictures | Action, Science Fiction | Tom Holland, Zendaya, Benedict Cumberbatch, Jon Favreau"
+  - Encanto | 2021 | Walt Disney Studios | Animation, Family, Musical | Stephanie Beatriz
+  - CODA | 2021 | Apple Original Films | Drama, Comedy | Emilia Jones, Troy Kotsur, Marlee Matlin
+  - Everything Everywhere All at Once | 2022 | A24 | Science Fiction, Comedy, Action | Michelle Yeoh, Ke Huy Quan, Stephanie Hsu, Jamie Lee Curtis
+  - "Top Gun: Maverick | 2022 | Paramount Pictures | Action, Drama | Tom Cruise, Miles Teller, Jennifer Connelly, Val Kilmer"
+  - The Batman | 2022 | Warner Bros. | Action, Mystery | Robert Pattinson, Zoë Kravitz
+  - Nope | 2022 | Universal Pictures | Horror, Science Fiction | Daniel Kaluuya, Keke Palmer, Steven Yeun
+  - "Glass Onion: A Knives Out Mystery | 2022 | Netflix | Mystery, Comedy | Daniel Craig, Janelle Monáe"
+  - Turning Red | 2022 | Walt Disney Studios | Animation, Family, Comedy | Rosalie Chiang, Sandra Oh
+  - "Black Panther: Wakanda Forever | 2022 | Walt Disney Studios | Action, Science Fiction | Letitia Wright, Lupita Nyong'o, Angela Bassett, Winston Duke"
+  - Barbie | 2023 | Warner Bros. | Comedy, Fantasy | Margot Robbie, Ryan Gosling, America Ferrera
+  - Oppenheimer | 2023 | Universal Pictures | Drama | Cillian Murphy, Emily Blunt, Robert Downey Jr., Florence Pugh
+  - "Spider-Man: Across the Spider-Verse | 2023 | Sony Pictures | Animation, Action | Shameik Moore, Hailee Steinfeld, Oscar Isaac"
+  - Past Lives | 2023 | A24 | Romance, Drama | Greta Lee, John Magaro
+  - The Little Mermaid | 2023 | Walt Disney Studios | Family, Musical, Fantasy | Halle Bailey, Melissa McCarthy
+  - Wonka | 2023 | Warner Bros. | Family, Musical, Fantasy | Timothée Chalamet
+  - The Super Mario Bros. Movie | 2023 | Universal Pictures | Animation, Family, Comedy | Chris Pratt, Anya Taylor-Joy, Jack Black
+  - Anatomy of a Fall | 2023 | Neon | Drama, Mystery | Sandra Hüller
+  - "Dune: Part Two | 2024 | Warner Bros. | Science Fiction | Timothée Chalamet, Zendaya, Rebecca Ferguson, Austin Butler, Florence Pugh, Josh Brolin"
+  - Inside Out 2 | 2024 | Walt Disney Studios | Animation, Family, Comedy | Amy Poehler, Maya Hawke, Phyllis Smith
+  - Wicked | 2024 | Universal Pictures | Musical, Fantasy | Cynthia Erivo, Ariana Grande, Michelle Yeoh, Jonathan Bailey
+  - Challengers | 2024 | Amazon MGM Studios | Drama, Romance | Zendaya, Josh O'Connor, Mike Faist
+  - Anora | 2024 | Neon | Comedy, Drama, Romance | Mikey Madison
+  - Deadpool & Wolverine | 2024 | Walt Disney Studios | Action, Comedy | Ryan Reynolds, Hugh Jackman
+  - Moana 2 | 2024 | Walt Disney Studios | Animation, Family, Musical | Auliʻi Cravalho, Dwayne Johnson
+  - "A Quiet Place: Day One | 2024 | Paramount Pictures | Horror, Thriller | Lupita Nyong'o, Joseph Quinn"
+  - Mean Girls | 2024 | Paramount Pictures | Comedy, Musical | Angourie Rice, Reneé Rapp, Tina Fey
+  - "Furiosa: A Mad Max Saga | 2024 | Warner Bros. | Action, Science Fiction | Anya Taylor-Joy, Chris Hemsworth"
+  - The Wild Robot | 2024 | Universal Pictures | Animation, Family, Science Fiction | Lupita Nyong'o, Pedro Pascal
+  - Civil War | 2024 | A24 | Action, Thriller | Kirsten Dunst, Cailee Spaeny
+  - Sinners | 2025 | Warner Bros. | Horror, Drama | Michael B. Jordan, Hailee Steinfeld
+  - A Minecraft Movie | 2025 | Warner Bros. | Family, Comedy, Fantasy | Jack Black, Jason Momoa
+  - Superman | 2025 | Warner Bros. | Action, Science Fiction | David Corenswet, Rachel Brosnahan
+  - KPop Demon Hunters | 2025 | Netflix | Animation, Musical, Fantasy | Arden Cho
+  - "Wicked: For Good | 2025 | Universal Pictures | Musical, Fantasy | Cynthia Erivo, Ariana Grande, Michelle Yeoh, Jonathan Bailey"
+  - Zootopia 2 | 2025 | Walt Disney Studios | Animation, Family, Comedy | Ginnifer Goodwin, Jason Bateman, Ke Huy Quan
+  - Lilo & Stitch | 2025 | Walt Disney Studios | Family, Comedy, Science Fiction | Maia Kealoha
+  - Weapons | 2025 | Warner Bros. | Horror, Mystery | Julia Garner, Josh Brolin
+  - One Battle After Another | 2025 | Warner Bros. | Action, Thriller, Drama | Leonardo DiCaprio, Teyana Taylor
+  - Enola Holmes | 2020 | Netflix | Mystery, Family | Millie Bobby Brown, Henry Cavill
+  - The Mitchells vs. the Machines | 2021 | Netflix | Animation, Family, Comedy | Abbi Jacobson, Danny McBride, Maya Rudolph | Q54021143
+  - Nimona | 2023 | Netflix | Animation, Fantasy, Action | Chloë Grace Moretz, Riz Ahmed
+
+# Direct sequels, later movie first, when both movies are in the list. (Wikidata's
+# "follows" property mixes story order and release order, so these are set by hand.)
+# Prequels, spin-offs and remakes are not sequels: Furiosa, Rogue One, A Quiet Place:
+# Day One, and the 2019 Lion King have no entry.
+sequels:
+  - "Top Gun: Maverick (2022) | Top Gun (1986)"
+  - "Star Wars: The Last Jedi (2017) | Star Wars: The Force Awakens (2015)"
+  - "Avengers: Endgame (2019) | Avengers: Infinity War (2018)"
+  - "Glass Onion: A Knives Out Mystery (2022) | Knives Out (2019)"
+  - "Black Panther: Wakanda Forever (2022) | Black Panther (2018)"
+  - "Spider-Man: Across the Spider-Verse (2023) | Spider-Man: Into the Spider-Verse (2018)"
+  - "Dune: Part Two (2024) | Dune (2021)"
+  - "Inside Out 2 (2024) | Inside Out (2015)"
+  - "Moana 2 (2024) | Moana (2016)"
+  - "Wicked: For Good (2025) | Wicked (2024)"
+  - "Zootopia 2 (2025) | Zootopia (2016)"
+
+# Values Wikidata lacks or gets wrong, keyed by "Title (year)". THESE ARE FROM MEMORY, rounded,
+# and must be checked against a source such as Box Office Mojo before a lecture leans on one.
+# Money is in millions of U.S. dollars. build.py lists every override it applied.
+overrides:
+  "Star Wars: The Force Awakens (2015)": {release_date: 2015-12-18}
+  Black Panther (2018): {release_date: 2018-02-16}
+  Knives Out (2019): {gross: 312}
+  Everything Everywhere All at Once (2022): {gross: 143}
+  "Top Gun: Maverick (2022)": {release_date: 2022-05-27, gross: 1496}
+  Nope (2022): {gross: 171}
+  Barbie (2023): {gross: 1447}
+  Oppenheimer (2023): {gross: 975}
+  "Dune: Part Two (2024)": {release_date: 2024-03-01}
+  Wicked (2024): {gross: 756}
+  Deadpool & Wolverine (2024): {release_date: 2024-07-26}
+  A Minecraft Movie (2025): {release_date: 2025-04-04, gross: 958}
+  Weapons (2025): {release_date: 2025-08-08}
+  Mean Girls (2004): {gross: 130, budget: 17}
+  Ex Machina (2014): {gross: 37}
+  Crazy Rich Asians (2018): {release_date: 2018-08-15, budget: 30}
+  The Lion King (2019): {budget: 260}
+  "Spider-Man: Across the Spider-Verse (2023)": {release_date: 2023-06-02, gross: 690}
+  Past Lives (2023): {gross: 42, budget: 12}
+  Wonka (2023): {gross: 634}
+  Anatomy of a Fall (2023): {release_date: 2023-10-13, runtime: 151, gross: 36}
+  Inside Out 2 (2024): {release_date: 2024-06-14}
+  Challengers (2024): {gross: 96}
+  Anora (2024): {gross: 57, budget: 6}
+  Moana 2 (2024): {gross: 1059}
+  "A Quiet Place: Day One (2024)": {runtime: 99, gross: 262, budget: 67}
+  Mean Girls (2024): {gross: 104, budget: 36}
+  "Furiosa: A Mad Max Saga (2024)": {gross: 174}
+  The Wild Robot (2024): {gross: 334}
+  Civil War (2024): {gross: 127, budget: 50}
+  Arrival (2016): {budget: 47}
+  Sinners (2025): {gross: 368}
+  "Wicked: For Good (2025)": {gross: 525}

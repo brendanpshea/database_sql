@@ -27,3 +27,4 @@ old_case_studies/
 case_studies/*.html
 
 old_case_studies/
+node_modules/
