@@ -51,6 +51,21 @@ SELECT title, release_year FROM movies;
 Add a second block, ```` ```{.sql .solution} ````, to give the runner a Check button that
 compares the student's result with the solution's.
 
+## The practice console (a demo, not yet used by a lecture)
+
+Units 3 to 5 are about work that is mostly done by clicking in an admin console. `console/`
+is a small one for the record store, built for those lectures:
+
+- `console/index.html` is the whole console, for labs. `console/demo.qmd` is a short deck
+  that shows single panels on slides: `::: {.console panel="roles" role="alex"}`.
+- **Roles and privileges** is real. It runs on the same in-browser PostgreSQL as the SQL
+  runner, with the shop's staff from `data/records/staff.sql`. Every click shows the SQL
+  it ran.
+- **Monitoring** is simulated: four made-up days, with alert rules and a disk forecast
+  computed from them. The panel says so.
+- The code is `theme/console/console.js`. Check it with `node --test tests/` and, after
+  `quarto render`, `node tools/check_console.js` (which does the lab in a real browser).
+
 ## License
 
 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Movie facts come from Wikidata

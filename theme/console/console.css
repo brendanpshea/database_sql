@@ -1,0 +1,277 @@
+/* The practice console (theme/console/console.js). It looks the same wherever it is: on a
+   slide, on a reading page, or on its own page (console/index.html). It is drawn as an
+   application, dark like the slides, so it sets its own colors (and the SQL runner's, for
+   the result tables it borrows). */
+
+.db-console, .db-console-page {
+  --con-bg: #2D2C42;
+  --con-raised: #3B3A55;
+  --con-input: #23223A;
+  --con-ink: #F1E4C3;
+  --con-muted: #9AA7BC;
+  --con-accent: #4CD3E6;
+  --con-on-accent: #2D2C42;
+  --con-ok: #6BBF59;
+  --con-warn: #F2B544;
+  --con-bad: #F07A66;
+  --sql-bg: var(--con-raised);
+  --sql-input-bg: var(--con-input);
+  --sql-ink: var(--con-ink);
+  --sql-muted: var(--con-muted);
+  --sql-line: var(--con-muted);
+  --sql-accent: var(--con-accent);
+  --sql-on-accent: var(--con-on-accent);
+  --sql-ok: var(--con-ok);
+  --sql-close: var(--con-warn);
+  --sql-no: var(--con-bad);
+}
+
+.db-console {
+  box-sizing: border-box;
+  margin: 0.4em 0;
+  padding: 0.7em 0.9em;
+  border: 2px solid var(--con-muted);
+  border-radius: 8px;
+  background: var(--con-bg);
+  color: var(--con-ink);
+  font-family: "Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.35;
+  text-align: left;
+}
+.reveal .db-console { font-size: 0.58em; }
+.db-console *, .db-console *::before { box-sizing: border-box; }
+.db-console [hidden] { display: none !important; }
+
+.db-console h3, .db-console h4 { margin: 0; color: var(--con-warn); font-weight: 700; text-transform: none; letter-spacing: 0; }
+.db-console h3 { font-size: 1.3em; }
+.db-console h4 { font-size: 1em; }
+.db-console p { margin: 0.2em 0; }
+.db-console code, .db-console pre { font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; }
+.db-console code { color: var(--con-accent); background: none; padding: 0; font-size: 1em; }
+.db-console .con-hint { color: var(--con-muted); font-size: 0.85em; }
+.db-console .con-status { color: var(--con-muted); }
+.db-console .con-kind {
+  display: inline-block;
+  margin: 0 0 0.6em;
+  padding: 0.1em 0.6em;
+  border-left: 4px solid var(--con-ok);
+  background: var(--con-raised);
+  font-size: 0.85em;
+}
+.db-console .con-kind.con-simulated { border-left-color: var(--con-warn); }
+.db-console .con-tag {
+  margin-left: 0.6em;
+  padding: 0 0.5em;
+  border: 1px solid var(--con-muted);
+  border-radius: 1em;
+  color: var(--con-muted);
+  font-size: 0.7em;
+  font-weight: 400;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* Buttons and fields */
+.db-console button { font: inherit; cursor: pointer; border-radius: 6px; }
+.db-console button:focus-visible, .db-console input:focus-visible, .db-console select:focus-visible,
+.db-console textarea:focus-visible, .db-console svg:focus-visible, .db-console pre:focus-visible {
+  outline: 3px solid var(--con-ink);
+  outline-offset: 2px;
+}
+.db-console .con-primary {
+  padding: 0.2em 0.9em;
+  border: 2px solid var(--con-accent);
+  background: var(--con-accent);
+  color: var(--con-on-accent);
+  font-weight: 700;
+}
+.db-console .con-secondary, .db-console .con-chip {
+  padding: 0.15em 0.8em;
+  border: 2px solid var(--con-accent);
+  background: transparent;
+  color: var(--con-accent);
+}
+.db-console .con-chip { border-width: 1px; border-radius: 1em; font-size: 0.85em; }
+.db-console .con-chip.con-selected { background: var(--con-accent); color: var(--con-on-accent); font-weight: 700; }
+.db-console .con-quiet {
+  padding: 0.1em 0.2em;
+  border: 0;
+  background: none;
+  color: var(--con-muted);
+  font-size: 0.85em;
+  text-decoration: underline;
+}
+.db-console .con-quiet.con-danger { color: var(--con-bad); }
+.db-console input[type="text"], .db-console input[type="number"], .db-console select, .db-console textarea {
+  padding: 0.2em 0.45em;
+  border: 2px solid var(--con-muted);
+  border-radius: 6px;
+  background: var(--con-input);
+  color: var(--con-ink);
+  font: inherit;
+}
+.db-console input[type="checkbox"], .db-console input[type="radio"] {
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0;
+  accent-color: var(--con-accent);
+  vertical-align: -0.15em;
+  cursor: pointer;
+}
+.db-console .con-check { display: inline-flex; align-items: center; gap: 0.35em; cursor: pointer; }
+.db-console .con-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0.35em 0; }
+
+/* --- Roles --- */
+.db-console .con-body { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 1.1em; }
+.db-console .con-rolelist h4 { margin-top: 0.5em; }
+.db-console .con-rolelist h4:first-child { margin-top: 0; }
+.db-console .con-rolebuttons { display: flex; flex-direction: column; gap: 0.25em; margin: 0.25em 0; }
+.db-console .con-role {
+  padding: 0.15em 0.6em;
+  border: 2px solid transparent;
+  background: var(--con-raised);
+  color: var(--con-ink);
+  font-family: "Atkinson Hyperlegible Mono", Consolas, monospace;
+  text-align: left;
+}
+.db-console .con-role.con-selected { border-color: var(--con-accent); color: var(--con-accent); font-weight: 700; }
+.db-console .con-newrole { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; margin: 0.9em 0 0.6em; }
+.db-console .con-newrole input[type="text"] { width: 100%; }
+.db-console .con-problem { color: var(--con-bad); font-size: 0.85em; }
+
+.db-console .con-detail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; }
+.db-console .con-detail-head h3 { font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; }
+.db-console .con-members { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em 1.1em; margin: 0.35em 0; }
+.db-console .con-members-label { color: var(--con-muted); }
+
+.db-console table.con-matrix { width: 100%; margin: 0.3em 0; border-collapse: collapse; font-size: 1em; }
+.db-console .con-matrix caption { padding: 0 0 0.2em; color: var(--con-muted); font-size: 0.85em; text-align: left; caption-side: top; }
+.db-console .con-matrix th, .db-console .con-matrix td {
+  padding: 0.22em 0.6em;
+  border: 0;
+  border-bottom: 1px solid rgba(154, 167, 188, 0.35);
+  color: var(--con-ink);
+  text-align: left;
+  vertical-align: middle;
+}
+.db-console .con-matrix thead th { border-bottom: 2px solid var(--con-muted); font-weight: 400; vertical-align: bottom; }
+.db-console .con-matrix thead code { display: block; font-weight: 700; }
+.db-console .con-matrix .con-plain { display: block; color: var(--con-muted); font-size: 0.8em; }
+.db-console .con-matrix tbody th { font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; font-weight: 400; }
+.db-console .con-matrix td.con-granted { background: rgba(76, 211, 230, 0.12); }
+.db-console .con-via { margin-left: 0.5em; color: var(--con-ok); font-size: 0.8em; white-space: nowrap; }
+
+.db-console .con-main > div { margin-bottom: 0.6em; }
+.db-console .con-main > div:empty { display: none; }
+.db-console pre.con-sql {
+  max-height: 8.5em;
+  margin: 0.25em 0 0;
+  padding: 0.4em 0.7em;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--con-input);
+  color: var(--con-accent);
+  font-size: 0.9em;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  box-shadow: none;
+  width: 100%;
+}
+.db-console .con-sql-error { color: var(--con-bad); }
+.db-console .con-editor { display: block; width: 100%; margin-top: 0.25em; font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; line-height: 1.35; resize: vertical; }
+.db-console .con-try-output.sql-runner { margin: 0; font-size: 1em; }
+.db-console .con-try-output .sql-table-wrap { max-height: 9em; }
+.db-console .con-ran-as { color: var(--con-muted); font-size: 0.85em; }
+
+.db-console .con-tasks { margin-bottom: 0.9em; padding: 0.5em 0.9em; border-radius: 6px; background: var(--con-raised); }
+.db-console .con-tasks:empty { display: none; }
+.db-console .con-tasklist { margin: 0.3em 0; padding-left: 1.4em; }
+.db-console .con-tasklist li { margin: 0.25em 0; }
+.db-console .con-mark {
+  display: inline-block;
+  min-width: 4.4em;
+  margin-right: 0.3em;
+  padding: 0 0.5em;
+  border: 1px solid var(--con-muted);
+  border-radius: 1em;
+  color: var(--con-muted);
+  font-size: 0.8em;
+  text-align: center;
+}
+.db-console .con-done .con-mark { border-color: var(--con-ok); color: var(--con-ok); font-weight: 700; }
+
+/* --- Monitoring --- */
+.db-console .con-monitor-body { display: grid; grid-template-columns: minmax(0, 1fr) 17em; gap: 1.1em; align-items: start; }
+.db-console .con-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em 1em; }
+.db-console .con-charts-1 { grid-template-columns: 1fr; }
+.db-console .con-chart { margin: 0; padding: 0.4em 0.6em 0.2em; border-radius: 6px; background: var(--con-raised); }
+.db-console .con-chart figcaption { font-size: 1em; color: var(--con-ink); display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+.db-console .con-chart-name { font-weight: 700; }
+.db-console .con-chart-value { color: var(--con-ink); font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; font-size: 0.9em; white-space: pre; }
+.db-console .con-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.db-console .con-grid { stroke: var(--con-muted); stroke-width: 1; opacity: 0.3; }
+.db-console .con-tick { fill: var(--con-muted); font-size: 15px; }
+.db-console .con-line { fill: none; stroke: var(--con-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.db-console .con-wide .con-tick, .db-console .con-wide .con-threshold-label { font-size: 19px; }
+.db-console .con-wide .con-line { stroke-width: 3; }
+.db-console .con-threshold { stroke: var(--con-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.db-console .con-threshold-label { fill: var(--con-muted); font-size: 15px; }
+.db-console .con-alert-dot { fill: var(--con-bad); stroke: var(--con-raised); stroke-width: 2; }
+.db-console .con-cross { stroke: var(--con-ink); stroke-width: 1; opacity: 0.7; }
+.db-console .con-cross-dot { fill: var(--con-ink); stroke: var(--con-raised); stroke-width: 2; }
+
+.db-console .con-rule { display: grid; grid-template-columns: 1fr 4.6em 1.6em; align-items: center; gap: 0.4em; margin: 0.25em 0; font-size: 0.9em; }
+.db-console .con-rule input { width: 100%; text-align: right; }
+.db-console .con-alerts { margin-top: 0.8em; }
+.db-console .con-alertlist { margin: 0.2em 0; padding: 0; list-style: none; font-size: 0.9em; }
+.db-console .con-alertlist li { margin: 0.3em 0; }
+.db-console .con-alert-state { display: inline-block; min-width: 5em; font-weight: 700; }
+.db-console .con-firing .con-alert-state { color: var(--con-bad); }
+.db-console .con-ended .con-alert-state { color: var(--con-muted); }
+.db-console .con-forecast { margin-top: 0.5em; padding: 0.3em 0.6em; border-left: 4px solid var(--con-muted); background: var(--con-raised); font-size: 0.9em; }
+.db-console .con-serverlog { margin-top: 0.8em; }
+.db-console pre.con-loglines { max-height: 11em; color: var(--con-ink); white-space: pre; }
+.db-console .con-diagnose { margin-top: 0.8em; padding-top: 0.6em; border-top: 2px solid var(--con-muted); }
+.db-console .con-cause { display: flex; margin: 0.25em 0; }
+.db-console .con-diagnose .con-primary { margin-top: 0.4em; }
+.db-console .con-verdict { margin-top: 0.5em; max-width: 60em; }
+.db-console .con-verdict:not(:empty) { padding: 0.3em 0.7em; border-left: 4px solid var(--con-muted); background: var(--con-raised); }
+.db-console .con-verdict.con-ok { border-left-color: var(--con-ok); }
+.db-console .con-verdict.con-not-yet { border-left-color: var(--con-warn); }
+.db-console .con-datatable { margin-top: 0.8em; }
+.db-console .con-datatable summary { color: var(--con-muted); cursor: pointer; }
+
+/* --- The whole console, on its own page --- */
+.db-console-page { margin: 0; min-height: 100vh; background: var(--con-bg); color: var(--con-ink); font-family: "Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif; }
+.db-console-page header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3em 1.2em;
+  padding: 0.7em 1.2em;
+  border-bottom: 2px solid var(--con-muted);
+}
+.db-console-page header h1 { margin: 0; color: var(--con-warn); font-size: 1.25rem; }
+.db-console-page header p { margin: 0; color: var(--con-muted); font-size: 0.9rem; }
+.db-console-page header a { margin-left: auto; color: var(--con-accent); font-size: 0.9rem; }
+.db-console-page .db-console { margin: 0; padding: 0; border: 0; border-radius: 0; }
+.db-console .con-shell { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); min-height: calc(100vh - 4em); }
+.db-console .con-nav { display: flex; flex-direction: column; gap: 0.2em; padding: 0.9em 0.6em; border-right: 2px solid var(--con-muted); }
+.db-console .con-navitem { padding: 0.35em 0.7em; border: 0; background: none; color: var(--con-ink); text-align: left; }
+.db-console .con-navitem.con-selected { background: var(--con-raised); color: var(--con-accent); font-weight: 700; }
+.db-console .con-navitem:disabled { color: var(--con-muted); cursor: default; }
+.db-console .con-stage { padding: 1em 1.3em 2em; max-width: 78em; }
+
+@media (max-width: 860px) {
+  .db-console .con-shell, .db-console .con-body, .db-console .con-monitor-body { grid-template-columns: 1fr; }
+  .db-console .con-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 2px solid var(--con-muted); }
+  .db-console .con-charts { grid-template-columns: 1fr; }
+  .db-console .con-rolebuttons { flex-direction: row; flex-wrap: wrap; }
+}
+
+/* On a slide there is one fixed page to fit in: keep the parts that scroll short. */
+.reveal .db-console .con-try-output .sql-table-wrap { max-height: 5.2em; }
+.reveal .db-console pre.con-loglines { max-height: 6.6em; }
+.reveal .db-console pre.con-sql { max-height: 4.4em; }
+.reveal .db-console .con-main > div { margin-bottom: 0.35em; }

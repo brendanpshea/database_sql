@@ -1,0 +1,77 @@
+---
+title: "The practice console: a demo"
+subtitle: "How Units 3 to 5 could show the tools a database administrator uses"
+format: revealjs
+---
+
+## What this is {.smaller}
+
+- In Units 3 to 5, most of the work is done by clicking in a console, not by typing SQL.
+- These slides show one panel of a practice console on a slide, as a lecture would.
+- The whole console is on [its own page](index.html), for labs.
+
+. . .
+
+Two kinds of panel, and each one says which it is:
+
+- **Real**: roles and privileges run on the same PostgreSQL as the query boxes.
+- **Simulated**: monitoring shows a made-up day, because a browser has no server to measure.
+
+## A privilege is one action on one table
+
+alex is the shop's intern. Clear a box in the `customers` row, and read the SQL it ran.
+
+::: {.console panel="roles" role="alex" tables="customers,sales,products"}
+:::
+
+## The database enforces it
+
+First run this as alex. Then clear `DELETE` on `customers` and run it again.
+
+::: {.console panel="roles" role="alex" tables="customers,products" try="DELETE FROM customers WHERE customer_id = 30;"}
+:::
+
+## A group holds privileges for its members
+
+priya has no boxes checked. Where do priya's privileges come from? Take priya out of `clerks` and look again.
+
+::: {.console panel="roles" role="priya" tables="products,customers,sales,sale_items"}
+:::
+
+## The same thing, typed
+
+The console and a query box share one database. If you cleared `DELETE` for alex on an earlier slide, this shows it.
+
+::: {.sql db="records"}
+```sql
+SELECT has_table_privilege('alex', 'customers', 'DELETE');
+```
+:::
+
+## Predict: when will this disk be full?
+
+It is 23:55. Look at the line, then at the forecast. Move the alert rule to 70: when would you have been told?
+
+::: {.console panel="monitoring" scenario="disk" metrics="disk"}
+:::
+
+## Two lines move together
+
+What changed at about 14:10? Move the pointer along one chart and read both.
+
+::: {.console panel="monitoring" scenario="slow" metrics="qtime,cpu"}
+:::
+
+## The log says what the charts cannot
+
+The connections line shows that something is wrong. The log shows what.
+
+::: {.console panel="monitoring" scenario="leak" metrics="conns" log="true"}
+:::
+
+## For labs: the whole console
+
+- [Open the console](index.html)
+- **Roles and privileges**: four tasks, each checked against the database after every click.
+- **Monitoring**: four days at the shop. Decide what is going wrong on each, and check.
+- Connections, backups and availability are planned, not built.

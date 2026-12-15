@@ -88,7 +88,7 @@ function Div(div)
       quarto.log.warning('A ::: {.sql} block has no db="..." attribute, so it has no database to run against.')
     end
     local input = quarto.doc.input_file or ""
-    local in_lectures = input:match("[/\\]lectures[/\\][^/\\]+$") ~= nil
+    local in_lectures = (input:match("[/\\]lectures[/\\][^/\\]+$") or input:match("[/\\]console[/\\][^/\\]+$")) ~= nil
     local data = { string.format(' data-root="%s"', in_lectures and "../" or "") }
     for key, value in pairs(div.attributes) do
       table.insert(data, string.format(' data-%s="%s"', key, escape(value)))
@@ -103,6 +103,33 @@ function Div(div)
       html = html .. '<pre class="sql-solution" hidden>' .. escape(solution) .. '</pre>'
     end
     return pandoc.RawBlock("html", html .. '</div>')
+  end
+
+  if div.classes:includes("console") then
+    -- One panel of the practice console (theme/console/console.js), which is built on the
+    -- SQL runner. Attributes pass through as data-*: panel="roles" (role, tables, try) or
+    -- panel="monitoring" (scenario, metrics, log, diagnose).
+    quarto.doc.add_html_dependency({
+      name = "course-sql-runner",
+      version = "1.0.0",
+      scripts = { { path = "../theme/sql/runner.js", afterBody = true } },
+      stylesheets = { "../theme/sql/runner.css" },
+    })
+    quarto.doc.add_html_dependency({
+      name = "course-console",
+      version = "1.0.0",
+      scripts = { { path = "../theme/console/console.js", afterBody = true } },
+      stylesheets = { "../theme/console/console.css" },
+    })
+    local input = quarto.doc.input_file or ""
+    local nested = input:match("[/\\]lectures[/\\][^/\\]+$") or input:match("[/\\]console[/\\][^/\\]+$")
+    local data = { string.format(' data-root="%s"', nested and "../" or "") }
+    for key, value in pairs(div.attributes) do
+      local escaped = value:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")
+      table.insert(data, string.format(' data-%s="%s"', key, escaped))
+    end
+    table.sort(data)
+    return pandoc.RawBlock("html", '<div class="db-console"' .. table.concat(data) .. '></div>')
   end
 
   if div.classes:includes("more") and is_slides() then

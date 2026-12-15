@@ -120,6 +120,7 @@
         ]);
         const pg = new PGlite();
         await pg.exec(seed);
+        for (const hook of seedHooks[name] || []) await hook(pg);
         return { pg, seed };
       })();
       databases[name].catch(() => { delete databases[name]; });
@@ -130,8 +131,18 @@
   async function reset(name, root) {
     const { pg, seed } = await database(name, root);
     await pg.exec("ROLLBACK").catch(() => {});
-    await pg.exec("RESET ROLE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await pg.exec("RESET ROLE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO PUBLIC;");
     await pg.exec(seed);
+    for (const hook of seedHooks[name] || []) await hook(pg);
+    document.dispatchEvent(new CustomEvent("course-db-reset", { detail: { name } }));
+  }
+
+  // Something to run after a database is built, and again after each reset: the practice
+  // console (theme/console/console.js) uses it to add the shop's staff as roles.
+  const seedHooks = {};      // name -> [async (pg) => ...]
+  function onSeed(name, hook) {
+    (seedHooks[name] = seedHooks[name] || []).push(hook);
+    if (databases[name]) databases[name] = databases[name].then(async (db) => { await hook(db.pg); return db; });
   }
 
   // Run a script; give back its last result as { columns, rows } (or null) and a row count.
@@ -306,8 +317,11 @@
     });
   }
 
+  // For other widgets on the page that use the same databases (theme/console/console.js).
+  window.CourseSQL = { database, reset, run, onSeed, renderTable, describeError, plural, el };
+
   function start() {
-    const boxes = Array.from(document.querySelectorAll(".sql-runner"));
+    const boxes = Array.from(document.querySelectorAll(".sql-runner[data-db]"));
     boxes.forEach(build);
     // Warm the engine up shortly before it is needed: on slides, when a slide with a runner
     // (or the one before it) comes up; on a reading page, when a runner scrolls near.
@@ -316,7 +330,7 @@
       const check = () => {
         const slide = window.Reveal.getCurrentSlide();
         const next = slide && slide.nextElementSibling;
-        warm((slide && slide.querySelector(".sql-runner")) || (next && next.querySelector && next.querySelector(".sql-runner")));
+        warm((slide && slide.querySelector(".sql-runner[data-db]")) || (next && next.querySelector && next.querySelector(".sql-runner[data-db]")));
       };
       window.Reveal.on("slidechanged", check);
       window.Reveal.on("ready", check);
