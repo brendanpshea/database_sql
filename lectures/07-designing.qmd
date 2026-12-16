@@ -151,7 +151,7 @@ A **relationship** says how rows of one entity connect to rows of another. **Car
 
 - In a one-to-many link, the foreign key goes on the "many" side: `albums.artist_id`.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Each album has one artist. An artist can have many albums. Where does the foreign key go?
 
@@ -253,7 +253,7 @@ The entity-relationship model came from Peter Chen in 1976 [@chen1976]. The Data
 - Only the physical level says "whole number" and "may be empty".
 - Lecture 9 writes the physical level in SQL.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A designer lists each table's columns and marks the primary and foreign keys. She has not chosen data types. Which level is this?
 
@@ -397,7 +397,36 @@ Only `email` may be empty: some customers gave none.
 
 ## Discuss {.prompt}
 
-[The shop wants to store a customer's phone number. Which level of design do you change first, and what does the data dictionary need?]{.prompt-question}
+[Think of a form that asked you for something it had no need to know, or had no place for something that mattered. If you designed its tables, what would you add or remove? Who should get a say?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="records" vary="table: artists|albums|products|sales|sale_items; format: vinyl|CD|cassette"}
+```sql
+SELECT column_name
+FROM information_schema.columns
+WHERE table_name = 'customers';
+```
+
+```{.sql .solution task="Show the data dictionary for the **{table}** table: each column's name and its data type."}
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_name = '{table}';
+```
+
+```{.sql .solution task="Which albums does the store sell on **{format}**? Show each album's title and that product's price."}
+SELECT a.title, p.price
+FROM products p
+INNER JOIN albums a ON a.album_id = p.album_id
+WHERE p.format = '{format}';
+```
+:::
+
+::: {.answer}
+The dictionary question only changes the table name and adds a column. The other follows the relationship from `products` to `albums` through `album_id`.
+:::
 
 ## Exit ticket {.prompt}
 

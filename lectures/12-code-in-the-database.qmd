@@ -7,7 +7,7 @@ datasys: ["1.2", "1.3", "1.4"]
 
 ## Bell ringer {.prompt}
 
-[You tap "Buy" in an app. Something writes a database query and sends it. Who or what wrote it, and where was it written?]{.prompt-question}
+[Pick an app you buy things with. List everything you think happens between your tap on "Buy" and the order being saved. Where in that chain would a mistake hurt most?]{.prompt-question}
 
 ## Where we left off
 
@@ -285,7 +285,7 @@ WHERE product_id = 4 ORDER BY log_id DESC LIMIT 1;
 Change `10.99` to `12.99`. The newest log row shows `new_price` 12.99.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A shop wants every price change recorded, whether it was made by the website, a script, or someone typing SQL. What should it use?
 
@@ -454,7 +454,7 @@ ORDER BY a.album_id, p.product_id;
 
 - Review first. You cannot judge code you have not read.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A page shows 47 albums. The ORM's log shows 48 queries. What is the best fix?
 
@@ -469,7 +469,33 @@ D.  Stop using SQL
 
 ## Discuss {.prompt}
 
-[An ORM saves a team time but hides the SQL. When would you accept that, and when would you insist on writing SQL by hand?]{.prompt-question}
+[Think of a tool that does work for you and hides how: autocorrect, a GPS route, a calculator. When do you trust it, and when do you check its work? Would you treat code that writes SQL for you the same way?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="records" vary="rate: 1.05|1.06|1.08|1.09|1.12; pid: 2..6"}
+```sql
+CREATE OR REPLACE FUNCTION price_with_tax(p NUMERIC)
+RETURNS NUMERIC LANGUAGE plpgsql AS $$
+BEGIN RETURN ROUND(p * 1.07, 2); END; $$;
+SELECT price, price_with_tax(price) AS with_tax
+FROM products WHERE product_id = 5;
+```
+
+```{.sql .solution task="Change the rate to **{rate}**. Show product **{pid}** with its price with tax."}
+CREATE OR REPLACE FUNCTION price_with_tax(p NUMERIC)
+RETURNS NUMERIC LANGUAGE plpgsql AS $$
+BEGIN RETURN ROUND(p * {rate}, 2); END; $$;
+SELECT price, price_with_tax(price) AS with_tax
+FROM products WHERE product_id = {pid};
+```
+:::
+
+::: {.answer}
+The rate is inside the function body, so the function has to be created again. The product is chosen by the `SELECT` that calls it.
+:::
 
 ## Exit ticket {.prompt}
 

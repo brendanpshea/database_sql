@@ -7,7 +7,7 @@ datasys: ["3.3"]
 
 ## Bell ringer {.prompt}
 
-[Your phone number is on file at the registrar, the library, and the health center, each in its own list. You change your number. What could go wrong?]{.prompt-question}
+[Have you ever changed your address, number, or name in one place and found the old one still being used somewhere else? What happened, and why do you think the change didn't reach it?]{.prompt-question}
 
 ## Where we left off
 
@@ -157,7 +157,7 @@ WHERE album_title = 'Ctrl';
 **One row**, from sale 114. Delete that row, say because the sale was entered by mistake, and the sheet forgets *Ctrl* and its year. That is a **deletion anomaly**.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A clerk deletes a sale from the sheet. It was the only row that mentioned one album, so the album's release year is gone too. Which problem is this?
 
@@ -172,7 +172,7 @@ D.  None: the sheet worked correctly
 
 ## Discuss {.prompt}
 
-[The owner says: "We'll just be careful when we type." Would that be enough? What could the shop do so that care isn't needed?]{.prompt-question}
+[The owner says: "We'll just be careful when we type." Think of a time you were careful and a mistake still got through. What would have caught it without relying on you?]{.prompt-question}
 
 # Part 2: Normal forms
 
@@ -388,7 +388,7 @@ WHERE customer_name IS NOT NULL;
 **26 rows for 25 customers.** Jonas Hanson is there twice, with two cities. The filter leaves out walk-in sales, which have no customer.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A table has one-column key `album_title`, and columns `artist_name`, `artist_country`, and `release_year`. Which rule does `artist_country` break?
 
@@ -429,6 +429,33 @@ JOIN artists ar ON ar.artist_id = a.artist_id;
 
 ::: {.exam-tip}
 **Exam tip:** know 1NF, 2NF, and 3NF by their plain rules, and know that denormalization means undoing some of this on purpose.
+:::
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="records" vary="artist: Taylor Swift|The Weeknd|Bad Bunny|Harry Styles|Adele|Daft Punk|SZA|Billie Eilish; city: Rochester|Byron|Stewartville|Winona|Kasson|Austin"}
+```sql
+SELECT sale_no, album_title
+FROM sales_sheet;
+```
+
+```{.sql .solution task="Suppose **{artist}** changes their stage name. Count the rows of `sales_sheet` you would have to fix."}
+SELECT COUNT(*)
+FROM sales_sheet
+WHERE artist_name = '{artist}';
+```
+
+```{.sql .solution task="Suppose the city of **{city}** is renamed. Count the rows of `sales_sheet` you would have to fix."}
+SELECT COUNT(*)
+FROM sales_sheet
+WHERE customer_city = '{city}';
+```
+:::
+
+::: {.answer}
+`SELECT COUNT(*)` with a `WHERE` on the repeated column. In the tidy tables the same change is one row: one artist, or one customer at a time.
 :::
 
 ## Exit ticket {.prompt}

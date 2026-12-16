@@ -41,7 +41,8 @@
   font-weight: 700;
   cursor: pointer;
 }
-.sql-runner button.sql-check { background: transparent; color: var(--sql-accent); }
+.sql-runner button.sql-check, .sql-runner button.sql-another { background: transparent; color: var(--sql-accent); }
+.sql-runner button.sql-another { border-style: dashed; }
 .sql-runner button.sql-quiet {
   border-color: transparent;
   background: transparent;
@@ -113,3 +114,17 @@
   white-space: pre;
 }
 .sql-runner .sql-plan .sql-plan-key { color: var(--sql-ink); font-weight: 700; }
+
+/* An exercise's task line (task="..."), with a label when each student has their own version. */
+.sql-runner .sql-task { margin: 0 0 0.35em; font-size: 1.2em; line-height: 1.3; }
+.sql-runner .sql-task-label {
+  margin-right: 0.6em;
+  padding: 0.05em 0.5em;
+  border: 1px solid var(--sql-accent);
+  border-radius: 1em;
+  color: var(--sql-accent);
+  font-size: 0.7em;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}

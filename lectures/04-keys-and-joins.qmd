@@ -7,7 +7,7 @@ datasys: ["1.2", "2.2"]
 
 ## Bell ringer {.prompt}
 
-[Two different movies are both called *The Lion King*. If a database holds a row for each, how could it tell which one a note, a rating, or a ticket refers to?]{.prompt-question}
+[List the numbers and codes that identify you: a student ID, a phone number, usernames. Pick one. Who gave it to you, and what would break if someone else had the same one?]{.prompt-question}
 
 ## Where we left off
 
@@ -187,7 +187,7 @@ The end of each line shows how many rows can be on that side.
 
 [Three rows of `credits` for *A Star Is Born* (movie 24).]{.source-line}
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 In the diagram, the line between `people` and `credits` has two bars at `people` and a crow's foot with a circle at `credits`. Which is true?
 
@@ -202,7 +202,7 @@ D.  `credits` is the primary key of `people`.
 
 ## Discuss {.prompt}
 
-[Social security numbers, student IDs, and phone numbers are all used as keys somewhere. What goes wrong if a key can change, or can be shared by two people?]{.prompt-question}
+[Have you ever been mixed up with someone else, or had a record of yours go missing, because of a name, a number, or an account? What was being used to identify you? What would have worked better?]{.prompt-question}
 
 # Part 2: Joins
 
@@ -397,6 +397,13 @@ GROUP BY s.name;
 **1, which is wrong.** The kept row still counts as a row. Use `COUNT(m.movie_id)`, which skips `NULL`, and Focus Features shows **0**.
 :::
 
+## Your turn: how many rows? {.check}
+
+Your numbers and your join are your own.
+
+::: {.practice problem="join-rows"}
+:::
+
 ## RIGHT and FULL joins are the same idea
 
 | Join | Keeps |
@@ -427,11 +434,11 @@ WHERE m.title = 'A Star Is Born';
 **3 rows.** Bradley Cooper appears twice, once as actor and once as director, because `credits` has two rows for him.
 :::
 
-## Your turn: genres of Barbie {.check}
+## Your own question {.check}
 
-Show *Barbie*'s **genre names**, through `movie_genres`.
+Everyone's question differs. **New question** gives you another.
 
-::: {.sql db="movies"}
+::: {.sql db="movies" vary="movie: Barbie|Nimona|Enola Holmes|Weapons|Superman|Sinners|Civil War|The Wild Robot|Mean Girls|Anora|Challengers|Wicked; genre: Horror|Romance|Mystery|Fantasy|Thriller|Musical"}
 ```sql
 SELECT m.title, p.name, c.job
 FROM movies m
@@ -440,17 +447,25 @@ INNER JOIN people p ON p.person_id = c.person_id
 WHERE m.title = 'Barbie';
 ```
 
-```{.sql .solution}
+```{.sql .solution task="Show the **genre names** of *{movie}*, with its title, through `movie_genres`."}
 SELECT m.title, g.name
 FROM movies m
 INNER JOIN movie_genres mg ON mg.movie_id = m.movie_id
 INNER JOIN genres g ON g.genre_id = mg.genre_id
-WHERE m.title = 'Barbie';
+WHERE m.title = '{movie}';
+```
+
+```{.sql .solution task="Show the **titles** of every **{genre}** movie, with the genre's name, through `movie_genres`."}
+SELECT m.title, g.name
+FROM movies m
+INNER JOIN movie_genres mg ON mg.movie_id = m.movie_id
+INNER JOIN genres g ON g.genre_id = mg.genre_id
+WHERE g.name = '{genre}';
 ```
 :::
 
 ::: {.answer}
-Swap `credits` for `movie_genres` and `people` for `genres`. Result: Comedy and Fantasy.
+Swap `credits` for `movie_genres` and `people` for `genres`. The `WHERE` names the movie or the genre. *Barbie*, for example, is Comedy and Fantasy.
 :::
 
 ## A table can be joined to itself

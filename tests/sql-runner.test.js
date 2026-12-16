@@ -1,7 +1,7 @@
 // The SQL runner's logic (theme/sql/runner.js): the parts with no browser in them.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { formatValue, compareResults, locate, describeError, statusLine } = require("../theme/sql/runner.js");
+const { formatValue, compareResults, locate, describeError, statusLine, parseVary, allVersions, fill } = require("../theme/sql/runner.js");
 
 const table = (columns, rows) => ({ columns, rows });
 
@@ -57,4 +57,15 @@ test("statements without rows get a plain status line", () => {
   assert.equal(statusLine("update movies set rating = 'PG'", 3), "3 rows updated.");
   assert.equal(statusLine("DELETE FROM movies WHERE movie_id = 1", 1), "1 row deleted.");
   assert.match(statusLine("CREATE TABLE t (a int)", 0), /^Done/);
+});
+
+test("an exercise's versions: ranges and lists, every combination, filled where the text says", () => {
+  const vary = parseVary("year: 2019..2021; rating: PG|PG-13");
+  assert.deepEqual(vary, { year: ["2019", "2020", "2021"], rating: ["PG", "PG-13"] });
+  const versions = allVersions(vary);
+  assert.equal(versions.length, 6);
+  assert.deepEqual(versions[1], { year: "2019", rating: "PG-13" });
+  assert.equal(fill("WHERE release_year = {year} AND rating = '{rating}' -- {other}", versions[1]),
+    "WHERE release_year = 2019 AND rating = 'PG-13' -- {other}");
+  assert.deepEqual(allVersions(parseVary("")), [{}], "nothing to vary is one version");
 });

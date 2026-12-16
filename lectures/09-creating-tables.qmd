@@ -7,7 +7,7 @@ datasys: ["1.2", "3.3"]
 
 ## Bell ringer {.prompt}
 
-[In Lecture 1, the database refused a studio founded in the year "banana". What stopped it? Where do you think that rule was written down?]{.prompt-question}
+[Think of a form that refused what you typed: a date, a phone number, a name. Was the rule fair? Who do you think wrote it, and where does a rule like that live?]{.prompt-question}
 
 ## Where we left off
 
@@ -170,7 +170,7 @@ WHERE table_name = 'customers' ORDER BY ordinal_position;
 Add `, joined DATE` after `city TEXT`: 6 columns, `joined` is a `date`.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which column definition best fits a price such as 24.99?
 
@@ -185,7 +185,7 @@ D.  `price BOOLEAN`
 
 ## Discuss {.prompt}
 
-[Should a phone number be an INTEGER or TEXT? What about a ZIP code? Think of one number you can add up and one you can't.]{.prompt-question}
+[Some "numbers" are never added up or averaged: a phone number, a ZIP code, a jersey number. Name one from your own life. What should a database do with it that it shouldn't do with a price?]{.prompt-question}
 
 # Part 2: Constraints
 
@@ -544,7 +544,7 @@ WHERE table_schema = 'public';
 - Create parents first, drop children first.
 - `DROP TABLE` deletes the table **and all its rows**. There is no undo.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A shop wants no product to have a negative `stock`. Which constraint does this?
 
@@ -570,7 +570,37 @@ Rules are choices. Every `NOT NULL` and `CHECK` says some people don't fit. The 
 
 ## Discuss {.prompt}
 
-[Which columns in a table about people could you make optional, or free text, so the database never says "you don't fit"? What do you lose by doing that?]{.prompt-question}
+[Has a form ever had no place for you: a name too long, an address that didn't fit, a box with no right choice? What could the table's designer have done instead, and what would they lose by doing it?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="empty" vary="name: pets|books|games|plants; dcol: added|updated|checked; ncol: price|weight|rating"}
+```sql
+-- write your CREATE TABLE above this line
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_name = '{name}' ORDER BY ordinal_position;
+```
+
+```{.sql .solution task="Create a table named **{name}** with an INTEGER `id`, a TEXT `name` and a DATE `{dcol}`, in that order."}
+DROP TABLE IF EXISTS {name} CASCADE;
+CREATE TABLE {name} (id INTEGER, name TEXT, {dcol} DATE);
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_name = '{name}' ORDER BY ordinal_position;
+```
+
+```{.sql .solution task="Create a table named **{name}** with an INTEGER `id`, a TEXT `name` and a NUMERIC `{ncol}`, in that order."}
+DROP TABLE IF EXISTS {name} CASCADE;
+CREATE TABLE {name} (id INTEGER, name TEXT, {ncol} NUMERIC);
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_name = '{name}' ORDER BY ordinal_position;
+```
+:::
+
+::: {.answer}
+`CREATE TABLE name (column TYPE, column TYPE, column TYPE);` If you run it twice, put `DROP TABLE IF EXISTS name;` first.
+:::
 
 ## Exit ticket {.prompt}
 

@@ -7,7 +7,7 @@ datasys: []
 
 ## Bell ringer {.prompt}
 
-[A website says "4.6 stars from 12,000 reviews". What could that one number be hiding about the 12,000 people?]{.prompt-question}
+[Think of one number you have relied on: a product's stars, a class average, a player's stats. Did it ever mislead you? What do you think it was hiding?]{.prompt-question}
 
 ## Where we left off
 
@@ -191,7 +191,7 @@ LIMIT 3;
 *Avengers: Endgame* (2441.5), *Star Wars: The Force Awakens* (1823.2), and *Spider-Man: No Way Home* (1721.8).
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which query lists the movies that have a box office figure?
 
@@ -206,7 +206,7 @@ D.  `SELECT title FROM movies WHERE gross_millions = 'NULL';`
 
 ## Discuss {.prompt}
 
-[A movie has no budget in the table. Is it better to show the row with a blank, to leave it out, or to fill in a guess? What could go wrong with each?]{.prompt-question}
+[Think of a form where a question didn't apply to you, or you didn't know the answer. What did you put? If someone counted or averaged everyone's answers later, how should yours be treated?]{.prompt-question}
 
 # Part 2: Summaries and groups
 
@@ -240,6 +240,13 @@ FROM movies;
 
 ::: {.answer}
 **83, 79, and 4.** `COUNT(*)` counts rows. `COUNT(column)` counts only rows where that column is not NULL. `COUNT(DISTINCT column)` counts the different values: 4 ratings.
+:::
+
+## Your turn: your own count {.check}
+
+Everyone has different numbers. Work yours out, then compare **methods** with a neighbor.
+
+::: {.practice problem="count-nulls"}
 :::
 
 ## SUM, AVG, MIN, and MAX
@@ -446,7 +453,7 @@ ORDER BY release_year;
 
 - So `WHERE` can't use an aggregate (no groups yet) or an alias (not named until step 5). `ORDER BY` runs later, so it can use an alias.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which query shows the studios (by `studio_id`) with at least 10 movies?
 
@@ -479,6 +486,30 @@ ORDER BY rating;
 - `GROUP BY` can only count the categories that someone defined. A rating is one: someone decided whether a movie is `PG` or `PG-13`.
 - Anything that doesn't fit is hidden. A form with an "Other" option, or a blank, puts everyone who doesn't fit into one group. A count of that group says how many, not who.
 - Before you trust a summary, ask: **who is in the NULLs and the "other" group, and who decided the categories?**
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="movies" vary="rating: PG|PG-13|R; year: 2016..2022; n: 5..9"}
+```sql
+SELECT COUNT(*) FROM movies;
+```
+
+```{.sql .solution task="How many **{rating}** movies were released in **{year}** or later? Show one number."}
+SELECT COUNT(*) FROM movies
+WHERE rating = '{rating}' AND release_year >= {year};
+```
+
+```{.sql .solution task="Show each release year that has **{n}** or more movies, and how many it has."}
+SELECT release_year, COUNT(*) FROM movies
+GROUP BY release_year HAVING COUNT(*) >= {n};
+```
+:::
+
+::: {.answer}
+A count of some rows needs `WHERE` before the count. A filter on the groups themselves needs `GROUP BY` and then `HAVING`.
+:::
 
 ## Exit ticket {.prompt}
 

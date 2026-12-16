@@ -1,0 +1,23 @@
+/* Practice with your own numbers (theme/practice/practice.js). Colors are the SQL runner's
+   --sql-* variables, set for the slides in theme/slides.scss and for the reading pages in
+   theme/reading.scss. */
+.practice-box { margin: 0.4em 0; padding: 0.5em 0.8em; border: 2px solid var(--sql-line); border-radius: 8px; background: var(--sql-bg); color: var(--sql-ink); font-size: 0.75em; text-align: left; }
+.practice-box p { margin: 0.2em 0; }
+.practice-box .practice-label { color: var(--sql-muted); font-size: 0.85em; }
+.practice-box .practice-tag { margin-right: 0.4em; padding: 0.05em 0.5em; border: 1px solid var(--sql-accent); border-radius: 1em; color: var(--sql-accent); font-weight: 700; white-space: nowrap; }
+.practice-box .practice-text { font-size: 1.15em; line-height: 1.35; }
+.practice-box code, .practice-box pre { font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; }
+.practice-box code { color: var(--sql-accent); background: none; padding: 0; font-size: 1em; }
+.practice-box pre.practice-query { margin: 0.35em 0; padding: 0.4em 0.7em; border-radius: 6px; background: var(--sql-input-bg); color: var(--sql-ink); font-size: 1em; line-height: 1.35; width: 100%; box-shadow: none; box-sizing: border-box; }
+.practice-box .practice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0.4em 0; }
+.practice-box .practice-input { width: 6em; padding: 0.2em 0.5em; border: 2px solid var(--sql-line); border-radius: 6px; background: var(--sql-input-bg); color: var(--sql-ink); font: inherit; font-family: "Atkinson Hyperlegible Mono", Consolas, monospace; }
+.practice-box button { font: inherit; cursor: pointer; border-radius: 6px; }
+.practice-box .practice-check { padding: 0.2em 0.9em; border: 2px solid var(--sql-accent); background: var(--sql-accent); color: var(--sql-on-accent); font-weight: 700; }
+.practice-box .practice-quiet { padding: 0.1em 0.2em; border: 0; background: none; color: var(--sql-muted); font-size: 0.85em; text-decoration: underline; }
+.practice-box .practice-bar .practice-quiet { margin-left: auto; }
+.practice-box .practice-tally { color: var(--sql-muted); font-size: 0.85em; }
+.practice-box input:focus-visible, .practice-box button:focus-visible { outline: 3px solid var(--sql-ink); outline-offset: 2px; }
+.practice-box .practice-verdict { padding-left: 0.6em; border-left: 4px solid var(--sql-close); }
+.practice-box .practice-verdict.practice-ok { border-left-color: var(--sql-ok); }
+.practice-box table.practice-steps { width: auto; margin: 0.35em 0 0; border-collapse: collapse; font-size: 1em; }
+.practice-box .practice-steps td { padding: 0.12em 1.2em 0.12em 0; border: 0; border-bottom: 1px solid var(--sql-line); color: var(--sql-ink); text-align: left; }

@@ -138,7 +138,7 @@ WHERE release_date >= '2025-06-01';
 
 ## Discuss {.prompt}
 
-[Suppose you had to find every R-rated movie in a stack of 83 printed cards. Describe your steps. Now compare that with typing `WHERE rating = 'R'`. What did you stop having to say?]{.prompt-question}
+[Think of the last time you filtered a long list: a store, a music app, your email. What did you tell it you wanted? When has a filter given you the wrong things, and what do you think it misunderstood?]{.prompt-question}
 
 # Part 2: Combining tests, sorting, and trimming
 
@@ -287,7 +287,7 @@ SELECT title FROM movies WHERE title LIKE '%:%';
 `LIKE '%:%'` gives **15 titles**. The first `%` allows anything before the colon, and the second anything after.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which pattern finds titles that **end** with the character 2, such as *Moana 2*?
 
@@ -394,7 +394,7 @@ SELECT DISTINCT rating FROM movies;
 - The DBMS decides how to find those rows. This is **set-based** thinking: a table is a set of rows, and a query describes the subset you want.
 - That is why the same query works on 83 rows or 83 million.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which statement best describes a SQL query?
 
@@ -428,6 +428,30 @@ D.  It changes the rows it describes.
 
 ::: {.more}
 A standard is the reason `SELECT ... FROM ... WHERE` works across products. Each product still has differences, so a query that runs in one may need small changes in another.
+:::
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="movies" vary="rating: PG|PG-13|R; year: 2016..2023"}
+```sql
+SELECT title FROM movies;
+```
+
+```{.sql .solution task="Show the titles of **{rating}** movies released in **{year}** or later."}
+SELECT title FROM movies
+WHERE rating = '{rating}' AND release_year >= {year};
+```
+
+```{.sql .solution task="Show the title and rating of movies released in **{year}** that are **not** rated {rating}."}
+SELECT title, rating FROM movies
+WHERE release_year = {year} AND rating <> '{rating}';
+```
+:::
+
+::: {.answer}
+Both questions need two conditions joined by `AND`. Text values take single quotes: `'PG-13'`. Numbers do not.
 :::
 
 ## Exit ticket {.prompt}

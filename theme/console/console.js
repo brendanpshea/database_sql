@@ -1148,7 +1148,13 @@
     if (views.simulate) simulatePanel(views.simulate, { root });
     if (views.roles) rolesPanel(views.roles, { root, lab: lab ? labId : "", full: true, role: start.role, tables: null, try: start.try || "" });
     if (views.monitoring) {
-      const days = monitoring.days || [];
+      const days = (monitoring.days || []).slice();
+      // Asked "what is happening?", every student gets the days in their own order, so
+      // "Day 2 is the slow query" is no use to a neighbor.
+      if (monitoring.diagnose) for (let i = days.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [days[i], days[j]] = [days[j], days[i]];
+      }
       monitoringPanel(views.monitoring, { root, full: true, live: liveDay, scenario: days[0], days, metrics: ["cpu", "conns", "disk", "qtime"],
         log: true, diagnose: !!monitoring.diagnose });
     }

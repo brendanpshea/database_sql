@@ -65,8 +65,41 @@ server.listen(0, async () => {
         await box.locator(".sql-editor").fill(solution); await box.locator(".sql-check").click(); await done();
         const second = await box.locator(".sql-verdict").count() ? await box.locator(".sql-verdict").innerText() : "(no verdict)";
         if (!second.startsWith("✓")) { bad++; note += " | CHECK REJECTS ITS OWN SOLUTION: " + second; } else note += " | check ok";
+        // An exercise with versions: each one must reject its start, accept its solution,
+        // and ask for something different from the others (or one answer serves everyone).
+        const versions = await box.evaluate((b) => b.sqlVersions);
+        if (versions > 1) {
+          const mine = await box.evaluate((b) => b.sqlVersion), solutions = new Set();
+          for (let v = 0; v < versions; v++) {
+            const sql = await box.evaluate((b, n) => { b.sqlUseVersion(n); return b.sqlSolution; }, v);
+            solutions.add(sql);
+            await box.locator(".sql-check").click(); await done();
+            const before = await box.locator(".sql-verdict").count() ? await box.locator(".sql-verdict").innerText() : "";
+            await box.locator(".sql-editor").fill(sql); await box.locator(".sql-check").click(); await done();
+            const after = await box.locator(".sql-verdict").count() ? await box.locator(".sql-verdict").innerText() : "";
+            const rows = await box.locator(".sql-table tbody tr").count();
+            if (before.startsWith("✓") || !after.startsWith("✓") || rows === 0) { bad++; note += ` | VERSION ${v + 1} OF ${versions} IS NOT A FAIR QUESTION (${before.startsWith("✓") ? "start passes" : !after.startsWith("✓") ? "solution fails" : "no rows"})`; }
+          }
+          if (solutions.size < versions) { bad++; note += " | TWO VERSIONS ARE THE SAME"; }
+          await box.evaluate((b, n) => b.sqlUseVersion(n), mine);
+          note += ` | ${versions} versions ok`;
+        }
       }
     }
+    // A practice problem: a wrong answer is not accepted, the right one is, and the slide
+    // still fits with the worked steps showing.
+    for (const box of await page.locator("[data-cur] .practice-box").all()) {
+      const right = await box.evaluate((b) => b.practiceAnswer);
+      await box.locator(".practice-input").fill(String(right + 1)); await box.locator(".practice-check").click();
+      const wrong = await box.locator(".practice-verdict").innerText();
+      await box.locator(".practice-input").fill(String(right)); await box.locator(".practice-check").click();
+      const ok = await box.locator(".practice-verdict").innerText();
+      if (!wrong.startsWith("Not yet") || !ok.startsWith("✓") || !(await box.locator(".practice-steps").count())) { bad++; note += " | PRACTICE PROBLEM MISBEHAVES"; }
+      else note += " | practice ok";
+      info.h = await page.evaluate(() => Reveal.getCurrentSlide().scrollHeight);
+    }
+    // A multiple-choice question on a slide is answered once, by the first student to speak.
+    if (await page.locator("[data-cur] .upper-alpha").count()) { bad++; note += " | MULTIPLE CHOICE ON A SLIDE: mark the slide {.reading-only} (docs/questions.md)"; }
     if (info.runners) info.h = await page.evaluate(() => Reveal.getCurrentSlide().scrollHeight);
     const over = info.h > 721;
     if (over) bad++;

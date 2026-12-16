@@ -7,7 +7,7 @@ datasys: ["1.2"]
 
 ## Bell ringer {.prompt}
 
-[Think of a list that is ranked: a leaderboard, a chart of top songs, class standings. How would you work out each item's place if the list were not already sorted for you?]{.prompt-question}
+[Think of a ranking you care about: a leaderboard, a chart, a league table. What happens there when two are tied? Have you seen a ranking that felt unfair, and what rule made it so?]{.prompt-question}
 
 ## Where we left off
 
@@ -246,7 +246,7 @@ WHERE studio_id = 7;
 A24 averages 82.2 million. *Ex Machina* is **45.2** below that. `GROUP BY` could not show this: it keeps no row per movie.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 10 rows, 3 groups. How many rows come back?
 
@@ -264,7 +264,7 @@ D.  Query 1: 10, Query 2: 10
 
 ## Discuss {.prompt}
 
-[A report says "the average student scored 72". A second report lists every student's score next to 72. What can you learn from the second report that the first one hides?]{.prompt-question}
+[When has knowing only the average (of a class, a team, a price) not been enough for you? What did you want to see next to it, and what would you have done with it?]{.prompt-question}
 
 # Part 2: Ranking, running totals, and looking back
 
@@ -333,7 +333,7 @@ Look at the two 2024 rows and the row after them.
 - `DENSE_RANK` never skips.
 - `ROW_NUMBER` never shows a tie. Use it only when each row needs its own number.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Scores of 90, 90, 80 are ranked from highest to lowest. What does `RANK()` give the 80?
 
@@ -501,7 +501,35 @@ WHERE studio_id = 7;
 
 ## Discuss {.prompt}
 
-[A streaming site shows "Top 10 in your country today". Which would you choose to number the list, `ROW_NUMBER`, `RANK`, or `DENSE_RANK`, if two titles tie for third? What would viewers see?]{.prompt-question}
+[Two titles tie for third on a site's "Top 10 today". You run the site. Argue for one way to number the list. Who is helped by your choice, and who will complain?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="movies" vary="rating: PG|PG-13|R; year: 2018..2023"}
+```sql
+SELECT title, runtime_min FROM movies;
+```
+
+```{.sql .solution task="For **{rating}** movies from **{year}** or later, show title, runtime, and each movie's `RANK` by runtime, longest first."}
+SELECT title, runtime_min,
+       RANK() OVER (ORDER BY runtime_min DESC) AS place
+FROM movies
+WHERE rating = '{rating}' AND release_year >= {year};
+```
+
+```{.sql .solution task="For movies from **{year}** or later, show title, rating, and the average runtime of that movie's rating group."}
+SELECT title, rating,
+       AVG(runtime_min) OVER (PARTITION BY rating) AS group_average
+FROM movies
+WHERE release_year >= {year};
+```
+:::
+
+::: {.answer}
+A rank needs `ORDER BY` inside `OVER (...)`. A value for each group needs `PARTITION BY` inside `OVER (...)`. `WHERE` still chooses the rows first.
+:::
 
 ## Exit ticket {.prompt}
 

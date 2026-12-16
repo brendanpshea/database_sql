@@ -16,6 +16,19 @@
 // in place what the slide needs (a table, a view, a known starting state), so that a slide
 // works whether or not the ones before it were run. Write it so it is safe to run twice.
 //
+// An exercise can give each student their own version, so that one student's answer is
+// not everyone's:
+//
+//   ::: {.sql db="movies" vary="year: 2016..2023" task="Show the titles of the movies released in {year}."}
+//
+// (On a "Your own question" slide the task goes on the solution block instead, and there
+// can be several solution blocks, each a different question: see lectures/_template.qmd.)
+// vary names one or more values to draw ("name: 1..9" for whole numbers, "name: PG|PG-13|R"
+// for a list; several separated by ";"). {name} is replaced in the task, the starting
+// query, the setup and the solution. The task is shown above the box. A student keeps
+// their question until the tab is closed, and "New question" draws another. Every version
+// must be a fair question: tools/check_lecture.js tries the Check on each one.
+//
 // Every runner on a page with the same db shares one database, so a table created on one
 // slide is there on the next. "Reset" rebuilds it from data/<db>/<db>.sql. The engine
 // (about 5 MB) loads the first time it is needed, not when the page opens.
@@ -97,7 +110,32 @@
     return "Done. (This statement doesn't return rows.)";
   }
 
-  const logic = { formatValue, compareResults, locate, describeError, statusLine, MAX_ROWS };
+  // vary="year: 2016..2023; rating: PG|PG-13|R"  ->  { year: ["2016", ...], rating: ["PG", ...] }
+  function parseVary(text) {
+    const vary = {};
+    String(text || "").split(";").forEach((part) => {
+      const at = part.indexOf(":");
+      if (at < 0) return;
+      const name = part.slice(0, at).trim(), spec = part.slice(at + 1).trim();
+      const range = spec.match(/^(-?\d+)\.\.(-?\d+)$/);
+      if (range) {
+        vary[name] = [];
+        for (let n = Number(range[1]); n <= Number(range[2]); n++) vary[name].push(String(n));
+      } else vary[name] = spec.split("|").map((v) => v.trim()).filter(Boolean);
+    });
+    return vary;
+  }
+  // Every version there is: [{ year: "2016", rating: "PG" }, ...]
+  function allVersions(vary) {
+    return Object.keys(vary).reduce((list, name) =>
+      list.flatMap((version) => vary[name].map((value) => Object.assign({}, version, { [name]: value }))), [{}]);
+  }
+  // Put a version's values where the text says {name}. Other braces are left alone.
+  function fill(text, version) {
+    return String(text).replace(/\{(\w+)\}/g, (whole, name) => (name in version ? version[name] : whole));
+  }
+
+  const logic = { formatValue, compareResults, locate, describeError, statusLine, parseVary, allVersions, fill, MAX_ROWS };
   if (typeof module !== "undefined" && module.exports) { module.exports = logic; return; }
 
   // --- The database: one per db name per page, loaded when first needed ---------------
@@ -197,12 +235,51 @@
 
   function build(box) {
     const name = box.dataset.db, root = box.dataset.root || "";
-    const start = (box.querySelector(".sql-start") || {}).textContent || "";
-    const solution = (box.querySelector(".sql-solution") || {}).textContent || "";
-    const setup = (box.querySelector(".sql-setup") || {}).textContent || "";
-    box.sqlSolution = solution;            // for tools/check_lecture.js
+    const source = {
+      start: (box.querySelector(".sql-start") || {}).textContent || "",
+      // Usually one solution. A practice box can hold several questions: each solution
+      // block is one, with its own task="..." line.
+      solutions: Array.from(box.querySelectorAll(".sql-solution")).map((pre) => ({ sql: pre.textContent, task: pre.dataset.task || box.dataset.task || "" })),
+      setup: (box.querySelector(".sql-setup") || {}).textContent || "",
+    };
+    if (!source.solutions.length) source.solutions.push({ sql: "", task: box.dataset.task || "" });
     const ordered = box.dataset.ordered === "true";
     box.textContent = "";
+
+    // This student's question: one of the solution blocks, with one set of the values
+    // that vary. (Most boxes have one solution and nothing that varies: one question.)
+    const values = allVersions(parseVary(box.dataset.vary));
+    // A question that does not use a value would otherwise appear once for each value of it.
+    const seen = new Set();
+    const versions = source.solutions.flatMap((question) => values.map((version) => ({ question, version })))
+      .filter(({ question, version }) => {
+        const text = fill(question.task, version) + "\n" + fill(question.sql, version);
+        return seen.has(text) ? false : seen.add(text);
+      });
+    const remembered = "sql-version:" + location.pathname + ":" + Array.from(document.querySelectorAll(".sql-runner[data-db]")).indexOf(box);
+    let start, solution, setup;
+    const taskLine = el("p", "sql-task");
+    function useVersion(index) {
+      const { question, version } = versions[index];
+      start = fill(source.start, version); solution = fill(question.sql, version); setup = fill(source.setup, version);
+      box.sqlSolution = solution;          // for tools/check_lecture.js
+      box.sqlVersion = index;
+      taskLine.textContent = "";
+      if (question.task) {
+        if (versions.length > 1) taskLine.appendChild(el("span", "sql-task-label", "Your question"));
+        // The task may mark `code` and **bold**, as the slides do.
+        fill(question.task, version).split(/(`[^`]*`|\*\*[^*]*\*\*)/).forEach((piece) => {
+          if (piece.startsWith("`")) taskLine.appendChild(el("code", null, piece.slice(1, -1)));
+          else if (piece.startsWith("**")) taskLine.appendChild(el("strong", null, piece.slice(2, -2)));
+          else if (piece) taskLine.appendChild(document.createTextNode(piece));
+        });
+      }
+      try { sessionStorage.setItem(remembered, String(index)); } catch (error) { /* private browsing */ }
+    }
+    let chosen = NaN;
+    try { chosen = Number(sessionStorage.getItem(remembered) || NaN); } catch (error) { /* private browsing */ }
+    useVersion(chosen >= 0 && chosen < versions.length ? chosen : Math.floor(Math.random() * versions.length));
+    box.sqlVersions = versions.length;
 
     const editor = el("textarea", "sql-editor");
     editor.value = start;
@@ -214,6 +291,8 @@
     // grows as the student types more lines, and never shrinks below where it started.
     const rowsFor = (text) => Math.min(9, Math.max(2, text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 70)), 0)));
     editor.rows = rowsFor(start);
+    // For tools/check_lecture.js, and for "New question": switch to version number `index`.
+    box.sqlUseVersion = (index) => { useVersion(index); editor.value = start; editor.rows = rowsFor(start); output.textContent = ""; status.textContent = ""; };
     editor.addEventListener("input", () => { editor.rows = Math.max(editor.rows, rowsFor(editor.value)); });
 
     const bar = el("div", "sql-bar");
@@ -237,9 +316,21 @@
     resetButton.type = "button";
     resetButton.title = "Rebuild the database as it was at the start";
     bar.append(startOver, resetButton);
+    if (versions.length > 1) {
+      const another = el("button", "sql-another", "New question");
+      another.type = "button";
+      another.title = "A different question of the same kind";
+      another.addEventListener("click", () => {
+        let next = Math.floor(Math.random() * (versions.length - 1));
+        if (next >= box.sqlVersion) next++;
+        box.sqlUseVersion(next);
+      });
+      bar.insertBefore(another, status);
+    }
 
     const output = el("div", "sql-output");
     output.setAttribute("aria-live", "polite");
+    if (source.solutions.some((question) => question.task)) box.append(taskLine);
     box.append(editor, bar, output);
 
     const buttons = [runButton, checkButton, resetButton].filter(Boolean);

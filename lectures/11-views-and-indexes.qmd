@@ -150,7 +150,7 @@ SELECT * FROM vinyl_products ORDER BY product_id LIMIT 3;
 Create one with `CREATE MATERIALIZED VIEW name AS SELECT ...;` [@pg_views]. The saved rows take disk space, and the database does not update them when the tables change. You must refresh them, often on a schedule.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which statement about a view is true?
 
@@ -236,7 +236,7 @@ SELECT * FROM shelf WHERE stock > 0 ORDER BY product_id LIMIT 4;
 
 ## Discuss {.prompt}
 
-[A view hides a long query behind a name. When does hiding the details help a team, and when could it confuse people?]{.prompt-question}
+[Think of something you use by name without knowing what is inside: a shortcut, a playlist someone else made, a formula a coworker wrote. When did not knowing the details help you, and when did it cost you?]{.prompt-question}
 
 # Part 2: Indexes and EXPLAIN
 
@@ -494,7 +494,7 @@ SELECT stxname FROM pg_statistic_ext;
 Tuning means measuring, not guessing. The same query can behave differently on a small table and a big one, and after `ANALYZE`. Times also change from run to run, so compare one run to another by a wide gap, not a small one [@pg_explain].
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 `EXPLAIN ANALYZE` shows a **Seq Scan** on a 200,000-row table, and the query is slow. It filters on one column. What is most likely to help?
 
@@ -510,6 +510,30 @@ D.  Run `ROLLBACK`.
 ## Discuss {.prompt}
 
 [An index makes reading faster and writing slower. For a shop's database, which tables would you index heavily, and which would you leave alone? What would you want to know first?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="records" vary="format: vinyl|CD|cassette; col: price|stock|album_id" ordered="true"}
+```sql
+DROP VIEW IF EXISTS my_products;
+CREATE VIEW my_products AS
+SELECT product_id FROM products;
+SELECT * FROM my_products ORDER BY product_id;
+```
+
+```{.sql .solution task="Make the view hold the `product_id` and `{col}` of **{format}** products only."}
+DROP VIEW IF EXISTS my_products;
+CREATE VIEW my_products AS
+SELECT product_id, {col} FROM products WHERE format = '{format}';
+SELECT * FROM my_products ORDER BY product_id;
+```
+:::
+
+::: {.answer}
+A view is a saved `SELECT`. Add the column to the `SELECT` and a `WHERE format = ...` to it; the rest stays.
+:::
 
 ## Exit ticket {.prompt}
 

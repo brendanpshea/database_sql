@@ -40,7 +40,8 @@ To add a lab, add three files and one line:
 - A task can also check what was run: `console.activity` (columns `at`, `who`, `statement`,
   `outcome`) holds every statement run through the console.
 - `monitoring.days` chooses and orders the simulated days. With `diagnose`, the days are
-  numbered instead of named and the student is asked what is happening on each.
+  numbered instead of named, each student gets them in their own order, and the student is
+  asked what is happening on each.
 
 - `timeline` is for a lab that uses today's live monitoring instead of fixed days: the time
   the shop's clock starts at, and simulated events that have already started (the keys are

@@ -12,9 +12,9 @@
 #
 # Budget: under 40 slides, one class meeting.
 #   Opening (3-4)    title, bell ringer, where we left off (from Lecture 2), outcomes
-#   Part 1 (10-14)   content, runners, a check
+#   Part 1 (10-14)   content, runners, a "Your turn"
 #   Middle (1)       discussion question
-#   Part 2 (10-14)   content, runners, a check; the history or ethics segment, if
+#   Part 2 (10-14)   content, runners, a "Your turn"; the history or ethics segment, if
 #                    curriculum/outline.yml lists one for this lecture
 #   Closing (6-8)    discussion, exit ticket, coming up next, glossary, references, credits
 #
@@ -31,6 +31,17 @@
 #   - Use the lecture's dataset (outline.yml `dataset`). The movie database is described
 #     in data/movies/README.md, with the properties each lecture can rely on. Check every
 #     query and every number you state against the real data (tests/ shows how).
+#   - Every question must give each student their own answer to find (docs/questions.md).
+#     Coding exercises, discussions that start from the student's own experience, and
+#     practice with generated numbers do. A multiple-choice question, or any other
+#     non-coding question with one right answer, does not: mark its slide
+#     {.check .reading-only}, which keeps it in the reading and off the slides.
+#   - Before the exit ticket, one "Your own question" slide: a runner with vary="..." and a
+#     task="..." on each solution, so every student has a different question. See
+#     docs/questions.md.
+#   - A discussion question has no single right answer and can't be met with "I agree".
+#     Ask for the student's own experience, example, or argument, then widen it. About
+#     40 words.
 #   - A hidden ```{.sql .setup} block inside a runner runs before the student's query
 #     each time. Use it to create what the slide needs, so the slide works on its own
 #     and the visible query stays short. It must be safe to run twice.
@@ -120,7 +131,7 @@ SELECT title, runtime_min FROM movies;
 `SELECT title, runtime_min FROM movies;` and one sentence on why.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 An exam-style question?
 

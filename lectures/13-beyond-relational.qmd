@@ -7,7 +7,7 @@ datasys: ["1.1", "2.2"]
 
 ## Bell ringer {.prompt}
 
-[Where would you store a chat app's messages? A map's roads? A year of thermostat readings? Does a table fit each one?]{.prompt-question}
+[Pick an app you use every day. Name one kind of data it must store that would be awkward as rows and columns: messages, a map, a feed, photos. What makes it awkward?]{.prompt-question}
 
 ## Where we left off
 
@@ -202,7 +202,7 @@ FROM (VALUES
 **`NULL`, with no error.** Each document brings its own fields. That is a strength, and a risk: nothing stops a typo like `labl`.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A music app stores each user's playlist as a JSON file. Some playlists have a `cover_art` field and some do not. What kind of data is this?
 
@@ -217,7 +217,7 @@ D.  Not data until it is in a table
 
 ## Discuss {.prompt}
 
-[A table makes you decide the columns first. A document lets each item differ. When would you want the first? When would you want the second?]{.prompt-question}
+[Think of a collection of yours where every item has the same facts, and one where the items differ (a game inventory, saved recipes, a closet). Which fits a table? What would you do with the other?]{.prompt-question}
 
 # Part 2: Families, trade-offs, and workloads
 
@@ -319,7 +319,7 @@ A "like" count is stored on two copies (replicas) of the data. Ana likes a post.
 - Many relational systems are ACID. Many NoSQL systems are BASE. Some NoSQL systems offer ACID transactions, and some relational systems copy data across servers.
 - The question is what a wrong or old answer costs.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 The last copy of *Rumours* is sold on two checkouts at the same moment. Which design avoids selling it twice?
 
@@ -407,7 +407,7 @@ GROUP BY s.payment ORDER BY s.payment;
 Join `sale_items` to `sales` and group by `s.payment`. Card is the largest.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which is an OLAP workload?
 
@@ -418,6 +418,31 @@ D.  Lowering one album's stock by 1
 
 ::: {.answer}
 **C.** It scans years of history to summarize. A, B, and D each touch one row, which is OLTP.
+:::
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="records" vary="id: 21..32; payment: card|cash|gift card"}
+```sql
+SELECT * FROM sales LIMIT 5;
+```
+
+```{.sql .solution task="An OLTP lookup: show the date and payment type of sale **{id}**."}
+SELECT sale_date, payment FROM sales WHERE sale_id = {id};
+```
+
+```{.sql .solution task="An OLAP question: show the total revenue from **{payment}** sales, as one number."}
+SELECT SUM(si.quantity * si.unit_price)
+FROM sales s
+INNER JOIN sale_items si ON si.sale_id = s.sale_id
+WHERE s.payment = '{payment}';
+```
+:::
+
+::: {.answer}
+The lookup reads one row by its key. The revenue question reads every matching sale and its items, then adds them up.
 :::
 
 ## Exit ticket {.prompt}

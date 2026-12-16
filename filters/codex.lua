@@ -7,6 +7,11 @@
 --                    slides: the header shows, then each row on click.  reading: all shown.
 --   ::: {.sql db="movies"}   a SQL runner (theme/sql/runner.js), the same in both formats:
 --                    an editable query that runs real PostgreSQL in the browser.
+--   ## Title {.reading-only}   a slide left out of the slides and kept in the reading: a
+--                    question with one right answer, which the first student to speak
+--                    would answer for the whole room (docs/questions.md).
+--   ::: {.practice problem="count-nulls"}   a question with the student's own numbers
+--                    (theme/practice/practice.js), the same in both formats.
 --   ::: {.notes}     not used: slides carry themselves. Warns, so the text isn't lost.
 --   . . .            slides: a pause.             reading: removed (it would print as dots).
 --   A. B. C. lists   wrapped in .upper-alpha so the letters stay capitals (browsers
@@ -76,10 +81,11 @@ function Div(div)
     local function escape(text)
       return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
     end
-    local start, solution, setup = "", nil, nil
+    local start, solutions, setup = "", {}, nil
     for _, block in ipairs(div.content) do
       if block.t == "CodeBlock" then
-        if block.classes:includes("solution") then solution = block.text
+        if block.classes:includes("solution") then
+          table.insert(solutions, { text = block.text, task = block.attributes.task })
         elseif block.classes:includes("setup") then setup = block.text
         else start = block.text end
       end
@@ -99,10 +105,25 @@ function Div(div)
     if setup then
       html = html .. '<pre class="sql-setup" hidden>' .. escape(setup) .. '</pre>'
     end
-    if solution then
-      html = html .. '<pre class="sql-solution" hidden>' .. escape(solution) .. '</pre>'
+    -- Usually one solution. Several, each with task="...", make a box of practice questions.
+    for _, solution in ipairs(solutions) do
+      html = html .. '<pre class="sql-solution" hidden'
+        .. (solution.task and (' data-task="' .. escape(solution.task) .. '"') or "")
+        .. '>' .. escape(solution.text) .. '</pre>'
     end
     return pandoc.RawBlock("html", html .. '</div>')
+  end
+
+  if div.classes:includes("practice") then
+    -- A question with the student's own numbers (theme/practice/practice.js).
+    quarto.doc.add_html_dependency({
+      name = "course-practice",
+      version = "1.0.0",
+      scripts = { { path = "../theme/practice/practice.js", afterBody = true } },
+      stylesheets = { "../theme/practice/practice.css" },
+    })
+    return pandoc.RawBlock("html", string.format('<div class="practice-box" data-problem="%s"></div>',
+      (div.attributes.problem or ""):gsub('"', "&quot;")))
   end
 
   if div.classes:includes("console") then
@@ -140,6 +161,25 @@ function Div(div)
     quarto.log.warning("Speaker notes aren't used in this course, so students never see " ..
       "them. Put the text on the slide, or in a ::: {.more} block for the reading version.")
   end
+end
+
+-- Drop every {.reading-only} slide from the slides: its heading and all that follows, up
+-- to the next slide or section heading.
+function Pandoc(doc)
+  if not is_slides() then
+    return nil
+  end
+  local kept, skipping = {}, false
+  for _, block in ipairs(doc.blocks) do
+    if block.t == "Header" and block.level <= 2 then
+      skipping = block.classes:includes("reading-only")
+    end
+    if not skipping then
+      table.insert(kept, block)
+    end
+  end
+  doc.blocks = kept
+  return doc
 end
 
 function Para(para)

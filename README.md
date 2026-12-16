@@ -51,6 +51,16 @@ SELECT title, release_year FROM movies;
 Add a second block, ```` ```{.sql .solution} ````, to give the runner a Check button that
 compares the student's result with the solution's.
 
+## Questions on slides
+
+A question with one right answer is answered once, by the first student to speak. So the
+slides ask for code, for the student's own experience or argument, or for an answer from
+numbers drawn for that student; multiple-choice questions are kept in the reading only.
+Each lecture ends with a "Your own question" coding slide that gives every student a
+different question and has a **New question** button.
+`docs/questions.md` has the rule, how to write a discussion question, and the practice
+problems.
+
 ## The practice console (linked from the home page; not yet used by a lecture)
 
 Units 3 to 5 are about work that is mostly done by clicking in an admin console. `console/`

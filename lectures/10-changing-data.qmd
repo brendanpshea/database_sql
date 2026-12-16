@@ -7,7 +7,7 @@ datasys: ["1.2", "2.2", "3.3"]
 
 ## Bell ringer {.prompt}
 
-[The power fails halfway through a bank transfer: the money has left one account but has not reached the other. Where is the money? What should the bank's computer do when it starts up again?]{.prompt-question}
+[Have you had something stop halfway: a payment, an upload, an order? What state was it left in, and how did you find out? Now suppose it was a bank transfer: where should the money be?]{.prompt-question}
 
 ## Where we left off
 
@@ -414,7 +414,7 @@ SELECT (SELECT count(*) FROM sale_items WHERE sale_id = 140) AS items,
 As general background: databases commonly keep a log of each change on disk before they report a commit as done. After a crash, they read the log.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A sale's first insert succeeds. The power fails. On restart, the shop finds neither change. Which ACID property is at work?
 
@@ -484,7 +484,7 @@ SHOW transaction_isolation;
 PostgreSQL treats read uncommitted as read committed, so dirty reads never happen. Its repeatable read also prevents phantoms. The standard only lists what a level must prevent; a database may prevent more [@postgresql_isolation].
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 In one transaction, a session counts the sales on one date and gets 1. It counts again and gets 2, because another session committed a new sale. What is this?
 
@@ -506,6 +506,32 @@ D.  A durability failure
 . . .
 
 A bank transfer is the classic example, and so is a sale.
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="records" vary="id: 108..112; city: Rochester|Winona|Austin|Byron; first: Sam|Dana|Noor"}
+```{.sql .setup}
+ROLLBACK;
+DELETE FROM customers WHERE customer_id > 30;
+```
+
+```sql
+-- write your INSERT above this line
+SELECT * FROM customers WHERE customer_id = {id};
+```
+
+```{.sql .solution task="Insert customer **{id}**: **{first} Rivera**, from **{city}**, joined **2026-04-10**. Leave the email out."}
+INSERT INTO customers (customer_id, first_name, last_name, city, joined)
+VALUES ({id}, '{first}', 'Rivera', '{city}', '2026-04-10');
+SELECT * FROM customers WHERE customer_id = {id};
+```
+:::
+
+::: {.answer}
+Name the five columns, then give five values in the same order. Text and dates take single quotes; the number does not.
+:::
 
 ## Exit ticket {.prompt}
 

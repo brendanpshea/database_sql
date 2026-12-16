@@ -7,7 +7,7 @@ datasys: ["1.2"]
 
 ## Bell ringer {.prompt}
 
-[You want the movies that earned more than the average movie. What two things do you need to find out, and which one do you need first?]{.prompt-question}
+[Some questions take two steps: "Which of my classes is above my own average?" Give one from your own life (money, sports, games, grades). What do you have to find out first?]{.prompt-question}
 
 ## Where we left off
 
@@ -126,7 +126,7 @@ WHERE gross_millions > (SELECT gross_millions FROM movies WHERE release_year = 2
 - `>` compares with **one** value, and the inner query returned several. Run the inner query alone and you can see it.
 - **Fix:** make the inner query return one value, for example with `MAX(gross_millions)`, or use `IN` (next).
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which query shows the movies shorter than the average runtime?
 
@@ -233,7 +233,7 @@ WHERE movie_id NOT IN (SELECT sequel_to FROM movies WHERE sequel_to IS NOT NULL)
 **72 movies** (83 minus the 11 that have a sequel). Rule: if the inner query might return NULL, filter with `IS NOT NULL` before using `NOT IN`.
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A `NOT IN` query returns no rows, though you expect many. What should you check first?
 
@@ -446,7 +446,33 @@ SELECT title FROM movies WHERE rating = 'R';
 
 ## Discuss {.prompt}
 
-[A join and a subquery can give the same answer. Which one would you rather read, and which would you rather write? When might the other one be the safer choice?]{.prompt-question}
+[Pick a query from today that you found hard to read. What made it hard? If a classmate had to fix it next year, what would you change about how it is written, and why?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="movies" vary="rating: PG|PG-13|R; year: 2019..2023; founded: 1925|1990|2000|2011|2015"}
+```sql
+SELECT title FROM movies;
+```
+
+```{.sql .solution task="Show the titles of movies from **{year}** or later that run longer than the average **{rating}** movie."}
+SELECT title FROM movies
+WHERE release_year >= {year} AND runtime_min >
+  (SELECT AVG(runtime_min) FROM movies WHERE rating = '{rating}');
+```
+
+```{.sql .solution task="Show the titles of movies made by studios founded after **{founded}**. Use `IN` with a subquery."}
+SELECT title FROM movies
+WHERE studio_id IN
+  (SELECT studio_id FROM studios WHERE founded > {founded});
+```
+:::
+
+::: {.answer}
+Write the inner query first and run it alone. Then put it in parentheses inside the outer query's `WHERE`.
+:::
 
 ## Exit ticket {.prompt}
 

@@ -160,7 +160,7 @@ SELECT nmae, founded FROM studios;
 
 - By habit, SQL's own words (`SELECT`, `FROM`) are written in capitals, so they stand out from the names of your tables and columns.
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 Which query shows only the year each studio was founded and its name, with the year first?
 
@@ -349,7 +349,7 @@ In a music or video app, which of the four is each of these?
 - Signing up for an account: **create**
 :::
 
-## Check your understanding {.check}
+## Check your understanding {.check .reading-only}
 
 A student changes their phone number in the college's online portal. Which SQL word does the portal send to the database?
 
@@ -380,6 +380,32 @@ A punched card could only be read in order, one card after another. To answer a 
 ## Discuss {.prompt}
 
 [A census card described a person with a fixed set of facts. What is true about you that wouldn't fit in the columns of a table? Who gets to decide which columns exist?]{.prompt-question}
+
+## Your own question {.check}
+
+Everyone gets a different question. **New question** gives you another one of the same kind.
+
+::: {.sql db="movies" vary="a: title|rating; b: release_year|runtime_min|budget_millions; c: founded|headquarters; d: birth_year|birth_country"}
+```sql
+SELECT title FROM movies;
+```
+
+```{.sql .solution task="Show each movie's `{a}` and then its `{b}`."}
+SELECT {a}, {b} FROM movies;
+```
+
+```{.sql .solution task="Show each studio's `{c}` and then its `name`."}
+SELECT {c}, name FROM studios;
+```
+
+```{.sql .solution task="Show each person's `name` and then their `{d}`, from the `people` table."}
+SELECT name, {d} FROM people;
+```
+:::
+
+::: {.answer}
+Name the table after `FROM` and list the two columns after `SELECT`, in the order asked, with a comma between them.
+:::
 
 ## Exit ticket {.prompt}
 
